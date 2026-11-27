@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { ACHIEVEMENTS } from '../../data/achievements';
 import { MISSIONS } from '../../data/missions';
-import { MOLECULES } from '../../data/molecules';
+import { MOLECULES, MOLECULE_BY_ID } from '../../data/molecules';
 import { NOBLE_GAS_BY_PERIOD } from '../../data/atoms';
+import enLocale from '../../i18n/en.json';
+import frLocale from '../../i18n/fr.json';
+import { getAchievementText, getMissionText } from '../../i18n';
 import {
   buildHintTiers,
   calculatePassiveNaAvailable,
   computeDailyStreak,
+  evaluateAchievement,
+  evaluateAchievementProgress,
   getDailyMoleculeForDate,
   PASSIVE_NA_CAP,
   PASSIVE_NA_INTERVAL_MS,
@@ -32,12 +38,117 @@ describe('Progression Engine — 118/118 Anti-Softlock Proof', () => {
   });
 
   it('PROVES anti-softlock: starting from ONLY H (Z=1), ALL 118 elements are reachable with seed dataset', () => {
+    // Every specific_molecule mission must reference an existing molecule in the catalog
+    for (const m of MISSIONS) {
+      if (m.mission_type === 'specific_molecule') {
+        expect(
+          MOLECULE_BY_ID.has(m.params_json.moleculeSlug ?? ''),
+          `Unknown molecule slug in mission ${m.id}: ${m.params_json.moleculeSlug}`
+        ).toBe(true);
+      }
+    }
+
     const result = simulateFullProgression(MISSIONS, MOLECULES);
     expect(result.unreachedAtoms).toEqual([]);
     expect(result.unclaimedMissions).toEqual([]);
     expect(result.unlockedAtoms.size).toBe(118);
     expect(result.currentPeriod).toBe(7);
     expect(result.discoveredMolecules.size).toBe(MOLECULES.length);
+
+    // All achievements must be valid and 100% achievable at full completion
+    const achIds = new Set<string>();
+    const achCodes = new Set<string>();
+    const fullSnapshot = {
+      unlockedAtoms: result.unlockedAtoms,
+      discoveredMolecules: result.discoveredMolecules,
+      currentPeriod: result.currentPeriod,
+      dailyCompletionsCount: 7,
+    };
+
+    for (const ach of ACHIEVEMENTS) {
+      expect(achIds.has(ach.id), `Duplicate achievement id: ${ach.id}`).toBe(false);
+      expect(achCodes.has(ach.code), `Duplicate achievement code: ${ach.code}`).toBe(false);
+      achIds.add(ach.id);
+      achCodes.add(ach.code);
+
+      if (ach.condition_json.kind === 'specific_any') {
+        for (const slug of ach.condition_json.moleculeSlugs ?? []) {
+          expect(MOLECULE_BY_ID.has(slug), `Unknown slug in ${ach.id}: ${slug}`).toBe(true);
+        }
+      }
+      expect(
+        evaluateAchievement(ach, fullSnapshot, MOLECULES),
+        `Achievement ${ach.id} is unreachable at 100% completion`
+      ).toBe(true);
+    }
+  });
+
+  it('tracks partial progress accurately for multi-target achievements and 111-element coverage', () => {
+    const genetic = ACHIEVEMENTS.find((a) => a.id === 'ach-genetic-code')!;
+    const partial = evaluateAchievementProgress(
+      genetic,
+      {
+        unlockedAtoms: new Set([1, 6, 7, 8]),
+        discoveredMolecules: new Set(['adenine', 'guanine']),
+        currentPeriod: 2,
+        dailyCompletionsCount: 0,
+      },
+      MOLECULES
+    );
+    expect(partial).toEqual({ progress: 2, target: 5, isComplete: false });
+
+    const alchemist = ACHIEVEMENTS.find((a) => a.id === 'ach-all-elements')!;
+    const partialEl = evaluateAchievementProgress(
+      alchemist,
+      {
+        unlockedAtoms: new Set([1, 6, 8]),
+        discoveredMolecules: new Set(['h2o', 'co2']),
+        currentPeriod: 2,
+        dailyCompletionsCount: 0,
+      },
+      MOLECULES
+    );
+    expect(partialEl).toEqual({ progress: 3, target: 111, isComplete: false });
+  });
+
+  it('keeps fr.json and en.json in 1:1 key parity and localizes all missions & achievements in EN', () => {
+    const flattenKeys = (obj: Record<string, unknown>, prefix = ''): string[] => {
+      const keys: string[] = [];
+      for (const [k, v] of Object.entries(obj)) {
+        const next = prefix ? `${prefix}.${k}` : k;
+        if (v && typeof v === 'object') {
+          keys.push(...flattenKeys(v as Record<string, unknown>, next));
+        } else {
+          expect(String(v).trim().length, `Empty i18n value for ${next}`).toBeGreaterThan(0);
+          keys.push(next);
+        }
+      }
+      return keys.sort();
+    };
+
+    expect(flattenKeys(enLocale as Record<string, unknown>)).toEqual(
+      flattenKeys(frLocale as Record<string, unknown>)
+    );
+
+    for (const ach of ACHIEVEMENTS) {
+      const frText = getAchievementText(ach, 'fr');
+      const enText = getAchievementText(ach, 'en');
+      expect(enText.title.length).toBeGreaterThan(0);
+      expect(enText.description.length).toBeGreaterThan(0);
+      expect(enText.description, `Missing EN translation for ${ach.code}`).not.toBe(
+        frText.description
+      );
+    }
+
+    for (const m of MISSIONS) {
+      const enText = getMissionText(m, 'en');
+      expect(enText.title.length).toBeGreaterThan(0);
+      expect(enText.description.length).toBeGreaterThan(0);
+      if (m.mission_type === 'specific_molecule' && m.params_json.moleculeSlug) {
+        const mol = MOLECULE_BY_ID.get(m.params_json.moleculeSlug)!;
+        expect(enText.description).toContain(mol.name_en);
+      }
+    }
   });
 });
 

@@ -107,14 +107,18 @@ export function CodexView() {
             P{mol.min_period_required}
           </span>
           {mol.is_ion && (
-            <span className="rounded border border-zinc-900 bg-sky-200 px-1.5 py-0.5">Ion</span>
+            <span className="rounded border border-zinc-900 bg-sky-200 px-1.5 py-0.5">
+              {t('codex.badgeIon', undefined, locale)}
+            </span>
           )}
           {mol.has_ring && (
-            <span className="rounded border border-zinc-900 bg-violet-200 px-1.5 py-0.5">Cycle</span>
+            <span className="rounded border border-zinc-900 bg-violet-200 px-1.5 py-0.5">
+              {t('codex.badgeRing', undefined, locale)}
+            </span>
           )}
           {found && mol.auto_unlock_isomers && (
             <span className="rounded border border-zinc-900 bg-emerald-200 px-1.5 py-0.5">
-              +Stéréoisomères
+              {t('codex.badgeStereoisomers', undefined, locale)}
             </span>
           )}
         </div>
@@ -139,7 +143,7 @@ export function CodexView() {
       <div className="neo-card flex flex-wrap items-center gap-2.5 bg-white p-3.5">
         <div className="relative min-w-[220px] flex-1">
           <label htmlFor="codex-search" className="visually-hidden">
-            Rechercher une molécule
+            {t('codex.searchLabel', undefined, locale)}
           </label>
           <Search
             className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500"
@@ -179,7 +183,7 @@ export function CodexView() {
 
         <div>
           <label htmlFor="codex-atom-filter" className="visually-hidden">
-            Filtrer par atome
+            {t('codex.atomFilterLabel', undefined, locale)}
           </label>
           <select
             id="codex-atom-filter"

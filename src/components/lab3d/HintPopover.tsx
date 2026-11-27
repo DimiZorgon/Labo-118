@@ -119,10 +119,10 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
               <NeoButton
                 size="sm"
                 onClick={() => ensureHintTarget(true)}
-                title="Choisir une autre molécule non découverte"
+                title={t('hints.newTargetTitle', undefined, locale)}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('hints.newTarget')}
+                {t('hints.newTarget', undefined, locale)}
               </NeoButton>
 
               {nextTier && (

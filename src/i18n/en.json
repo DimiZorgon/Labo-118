@@ -22,7 +22,14 @@
     "settings": "Settings",
     "atomsUnit": "atoms",
     "moleculesUnit": "molecules",
-    "period": "Period {n}"
+    "period": "Period {n}",
+    "mainNavLabel": "Main views",
+    "claimableMissionsAria": "{count} mission(s) ready to claim",
+    "claimPassiveTitle": "Collect passive Nₐ recharge",
+    "naCurrencyTitle": "Avogadro constant (Nₐ) — hint currency",
+    "dailyDoneTitle": "Daily molecule completed!",
+    "dailyAvailableTitle": "Daily molecule challenge available!",
+    "dailyLockedTitle": "Daily challenge (unlocked in Period 3)"
   },
   "difficulty": {
     "title": "Choose your chemist mode",
@@ -101,6 +108,7 @@
     "useFree": "Use free hint",
     "buy": "Unlock ({cost} Nₐ)",
     "newTarget": "Another molecule",
+    "newTargetTitle": "Pick another undiscovered molecule",
     "notEnoughNa": "Not enough Nₐ"
   },
   "discovery": {
@@ -174,7 +182,12 @@
     "empty": "No molecules match your current filters.",
     "undiscovered": "Undiscovered molecule",
     "loadInLab": "Load in 3D lab",
-    "rotate3d": "3D · Drag to rotate"
+    "rotate3d": "3D · Drag to rotate",
+    "searchLabel": "Search a molecule",
+    "atomFilterLabel": "Filter by atom",
+    "badgeIon": "Ion",
+    "badgeRing": "Ring",
+    "badgeStereoisomers": "+Stereoisomers"
   },
   "missions": {
     "title": "Missions & Badges",
@@ -233,7 +246,9 @@
     "period3Bonus": " • Ions & Daily Challenge unlocked!",
     "elementUnlocked": "Element unlocked: {symbol} ({name})",
     "passiveClaimed": "+{amount} Nₐ collected!",
-    "passiveBody": "Passive lab recharge."
+    "passiveBody": "Passive lab recharge.",
+    "exportSuccess": "Save exported (JSON).",
+    "importSuccess": "Save data imported successfully!"
   },
   "errors": {
     "webglTitle": "3D view unavailable",

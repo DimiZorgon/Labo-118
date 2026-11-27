@@ -129,7 +129,7 @@ export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
         </div>
 
         {/* Navigation principale */}
-        <nav aria-label="Vues principales" className="flex items-center gap-1.5">
+        <nav aria-label={t('nav.mainNavLabel', undefined, locale)} className="flex items-center gap-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeView === item.id;
@@ -148,7 +148,7 @@ export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
                 {item.badge && item.badge > 0 ? (
                   <span
                     className="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-zinc-900 bg-rose-500 px-1 font-mono text-[10px] font-extrabold text-white"
-                    aria-label={`${item.badge} mission(s) à réclamer`}
+                    aria-label={t('nav.claimableMissionsAria', { count: item.badge }, locale)}
                   >
                     {item.badge}
                   </span>
@@ -164,7 +164,7 @@ export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
             <button
               type="button"
               onClick={() => claimPassiveNa()}
-              title="Récolter la recharge passive de Nₐ"
+              title={t('nav.claimPassiveTitle', undefined, locale)}
               className="neo-btn bg-emerald-300 px-2 py-1 font-mono text-xs"
             >
               <Gift className="h-3.5 w-3.5" aria-hidden="true" />
@@ -174,7 +174,7 @@ export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
 
           <div
             className="inline-flex items-center gap-1 rounded-lg border-2 border-zinc-900 bg-amber-200 px-2.5 py-1.5 font-mono text-xs font-extrabold shadow-[2px_2px_0px_#18181b]"
-            title="Constante d’Avogadro (Nₐ) — monnaie d’indices"
+            title={t('nav.naCurrencyTitle', undefined, locale)}
           >
             <span>{naBalance}</span>
             <span className="text-[11px]">Nₐ</span>
@@ -183,13 +183,13 @@ export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
           <button
             type="button"
             onClick={onOpenDaily}
-            aria-label={t('nav.daily')}
+            aria-label={t('nav.daily', undefined, locale)}
             title={
               dailyUnlocked
                 ? dailyDoneToday
-                  ? 'Molécule du jour réussie !'
-                  : 'Défi Molécule du jour disponible !'
-                : 'Défi du jour (débloqué en Période 3)'
+                  ? t('nav.dailyDoneTitle', undefined, locale)
+                  : t('nav.dailyAvailableTitle', undefined, locale)
+                : t('nav.dailyLockedTitle', undefined, locale)
             }
             className={`neo-btn relative px-2 py-1.5 text-xs ${
               !dailyUnlocked

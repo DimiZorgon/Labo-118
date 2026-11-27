@@ -118,52 +118,79 @@ export function evaluateMissionProgress(
   }
 }
 
+export function evaluateAchievementProgress(
+  achievement: AchievementDefinition,
+  snapshot: PlayerProgressSnapshot,
+  catalog: MoleculeDefinition[] = MOLECULES
+): MissionProgressResult {
+  const c = achievement.condition_json;
+  const target = Math.max(1, c.target);
+  let progress = 0;
+
+  switch (c.kind) {
+    case 'noble_badge':
+      progress = c.atomicNumber !== undefined && snapshot.unlockedAtoms.has(c.atomicNumber) ? 1 : 0;
+      break;
+    case 'specific_any':
+      for (const slug of c.moleculeSlugs ?? []) {
+        if (snapshot.discoveredMolecules.has(slug)) progress++;
+      }
+      break;
+    case 'molecules_with_atom': {
+      const z = c.atomicNumber ?? 6;
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && (mol.atom_composition[z] ?? 0) > 0) {
+          progress++;
+        }
+      }
+      break;
+    }
+    case 'isomer_pairs':
+      progress = countDiscoveredIsomerPairs(snapshot.discoveredMolecules, catalog);
+      break;
+    case 'ions_count':
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && mol.is_ion) progress++;
+      }
+      break;
+    case 'rings_count':
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && mol.has_ring) progress++;
+      }
+      break;
+    case 'daily_count':
+      progress = snapshot.dailyCompletionsCount;
+      break;
+    case 'total_atoms':
+      progress = snapshot.unlockedAtoms.size;
+      break;
+    case 'total_molecules':
+      progress = snapshot.discoveredMolecules.size;
+      break;
+    case 'elements_with_discovery': {
+      const covered = new Set<number>();
+      for (const mol of catalog) {
+        if (!snapshot.discoveredMolecules.has(mol.id)) continue;
+        for (const zStr of Object.keys(mol.atom_composition)) {
+          covered.add(Number(zStr));
+        }
+      }
+      progress = covered.size;
+      break;
+    }
+    default:
+      progress = 0;
+  }
+
+  return { progress, target, isComplete: progress >= target };
+}
+
 export function evaluateAchievement(
   achievement: AchievementDefinition,
   snapshot: PlayerProgressSnapshot,
   catalog: MoleculeDefinition[] = MOLECULES
 ): boolean {
-  const c = achievement.condition_json;
-  switch (c.kind) {
-    case 'noble_badge':
-      return c.atomicNumber !== undefined && snapshot.unlockedAtoms.has(c.atomicNumber);
-    case 'specific_any':
-      return (c.moleculeSlugs ?? []).some((slug) => snapshot.discoveredMolecules.has(slug));
-    case 'molecules_with_atom': {
-      const z = c.atomicNumber ?? 6;
-      let count = 0;
-      for (const mol of catalog) {
-        if (snapshot.discoveredMolecules.has(mol.id) && (mol.atom_composition[z] ?? 0) > 0) {
-          count++;
-        }
-      }
-      return count >= c.target;
-    }
-    case 'isomer_pairs':
-      return countDiscoveredIsomerPairs(snapshot.discoveredMolecules, catalog) >= c.target;
-    case 'ions_count': {
-      let count = 0;
-      for (const mol of catalog) {
-        if (snapshot.discoveredMolecules.has(mol.id) && mol.is_ion) count++;
-      }
-      return count >= c.target;
-    }
-    case 'rings_count': {
-      let count = 0;
-      for (const mol of catalog) {
-        if (snapshot.discoveredMolecules.has(mol.id) && mol.has_ring) count++;
-      }
-      return count >= c.target;
-    }
-    case 'daily_count':
-      return snapshot.dailyCompletionsCount >= c.target;
-    case 'total_atoms':
-      return snapshot.unlockedAtoms.size >= c.target;
-    case 'total_molecules':
-      return snapshot.discoveredMolecules.size >= c.target;
-    default:
-      return false;
-  }
+  return evaluateAchievementProgress(achievement, snapshot, catalog).isComplete;
 }
 
 /**

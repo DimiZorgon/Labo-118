@@ -4,7 +4,11 @@ import { ATOM_BY_Z, NOBLE_GAS_BY_PERIOD } from '../../data/atoms';
 import { ACHIEVEMENTS } from '../../data/achievements';
 import { MISSIONS } from '../../data/missions';
 import { MOLECULES } from '../../data/molecules';
-import { computeCurrentPeriod, evaluateMissionProgress } from '../../engine/progression';
+import {
+  computeCurrentPeriod,
+  evaluateAchievementProgress,
+  evaluateMissionProgress,
+} from '../../engine/progression';
 import { getAchievementText, getAtomName, getMissionText, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { getContrastTextColor } from '../../utils/colorContrast';
@@ -25,22 +29,25 @@ export function MissionsView() {
   const discoveredSet = useMemo(() => new Set(Object.keys(discoveredMolecules)), [discoveredMolecules]);
   const currentPeriod = useMemo(() => computeCurrentPeriod(unlockedSet), [unlockedSet]);
 
-  const evaluatedMissions = useMemo(() => {
-    const snapshot = {
+  const progressSnapshot = useMemo(
+    () => ({
       unlockedAtoms: unlockedSet,
       discoveredMolecules: discoveredSet,
       currentPeriod,
       dailyCompletionsCount: completedDailyDates.length,
-    };
+    }),
+    [unlockedSet, discoveredSet, currentPeriod, completedDailyDates]
+  );
 
+  const evaluatedMissions = useMemo(() => {
     return MISSIONS.map((m) => {
-      const ev = evaluateMissionProgress(m, snapshot, MOLECULES);
+      const ev = evaluateMissionProgress(m, progressSnapshot, MOLECULES);
       const isClaimed = claimedMissions.includes(m.id);
       const isPeriodUnlocked = m.required_period <= currentPeriod;
       const isClaimable = isPeriodUnlocked && !isClaimed && ev.isComplete;
       return { mission: m, ...ev, isClaimed, isPeriodUnlocked, isClaimable };
     });
-  }, [unlockedSet, discoveredSet, currentPeriod, completedDailyDates, claimedMissions]);
+  }, [progressSnapshot, currentPeriod, claimedMissions]);
 
   // Active Noble Gas Period Gate prioritized on top
   const activeGate = useMemo(
@@ -358,29 +365,50 @@ export function MissionsView() {
           {standardAchievements.map((ach) => {
             const earned = unlockedAchievements.includes(ach.id);
             const achText = getAchievementText(ach, locale);
+            const ev = evaluateAchievementProgress(ach, progressSnapshot, MOLECULES);
+            const shownProgress = earned ? ev.target : Math.min(ev.progress, ev.target);
+            const pct = Math.min(100, (shownProgress / Math.max(1, ev.target)) * 100);
             return (
               <div
                 key={ach.id}
-                className={`rounded-xl border-2 border-zinc-900 p-3.5 ${
+                className={`flex flex-col justify-between rounded-xl border-2 border-zinc-900 p-3.5 ${
                   earned
                     ? 'bg-amber-50 shadow-[3px_3px_0px_#18181b]'
-                    : 'bg-white/75 opacity-75'
+                    : 'bg-white/75 opacity-80'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  {earned ? (
-                    <Trophy className="h-5 w-5 text-amber-600" aria-hidden="true" />
-                  ) : (
-                    <Award className="h-5 w-5 text-zinc-400" aria-hidden="true" />
-                  )}
-                  <span className="rounded border border-zinc-900 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                    +{ach.reward_na} Nₐ
-                  </span>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    {earned ? (
+                      <Trophy className="h-5 w-5 text-amber-600" aria-hidden="true" />
+                    ) : (
+                      <Award className="h-5 w-5 text-zinc-400" aria-hidden="true" />
+                    )}
+                    <span className="rounded border border-zinc-900 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                      +{ach.reward_na} Nₐ
+                    </span>
+                  </div>
+                  <h3 className="mt-2 font-display text-sm font-bold text-zinc-900">
+                    {achText.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-zinc-600">{achText.description}</p>
                 </div>
-                <h3 className="mt-2 font-display text-sm font-bold text-zinc-900">
-                  {achText.title}
-                </h3>
-                <p className="mt-0.5 text-xs text-zinc-600">{achText.description}</p>
+
+                {ev.target > 1 && (
+                  <div className="mt-3">
+                    <div className="h-2 w-full overflow-hidden rounded-full border border-zinc-900 bg-zinc-100">
+                      <div
+                        className={`h-full transition-all ${
+                          earned ? 'bg-emerald-500' : 'bg-amber-400'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="mt-1 block font-mono text-[10px] font-bold text-zinc-600">
+                      {shownProgress} / {ev.target}
+                    </span>
+                  </div>
+                )}
               </div>
             );
           })}

@@ -146,7 +146,8 @@ export interface AchievementCondition {
     | 'rings_count'
     | 'daily_count'
     | 'total_atoms'
-    | 'total_molecules';
+    | 'total_molecules'
+    | 'elements_with_discovery';
   atomicNumber?: number;
   moleculeSlugs?: string[];
   target: number;

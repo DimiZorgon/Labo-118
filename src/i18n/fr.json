@@ -22,7 +22,14 @@
     "settings": "Paramètres",
     "atomsUnit": "atomes",
     "moleculesUnit": "molécules",
-    "period": "Période {n}"
+    "period": "Période {n}",
+    "mainNavLabel": "Vues principales",
+    "claimableMissionsAria": "{count} mission(s) à réclamer",
+    "claimPassiveTitle": "Récolter la recharge passive de Nₐ",
+    "naCurrencyTitle": "Constante d’Avogadro (Nₐ) — monnaie d’indices",
+    "dailyDoneTitle": "Molécule du jour réussie !",
+    "dailyAvailableTitle": "Défi Molécule du jour disponible !",
+    "dailyLockedTitle": "Défi du jour (débloqué en Période 3)"
   },
   "difficulty": {
     "title": "Choisissez votre style de chimiste",
@@ -101,6 +108,7 @@
     "useFree": "Utiliser l'indice gratuit",
     "buy": "Débloquer ({cost} Nₐ)",
     "newTarget": "Autre molécule",
+    "newTargetTitle": "Choisir une autre molécule non découverte",
     "notEnoughNa": "Solde Nₐ insuffisant"
   },
   "discovery": {
@@ -174,7 +182,12 @@
     "empty": "Aucune molécule ne correspond à vos filtres actuels.",
     "undiscovered": "Molécule non découverte",
     "loadInLab": "Recharger dans le labo",
-    "rotate3d": "3D · Faire pivoter"
+    "rotate3d": "3D · Faire pivoter",
+    "searchLabel": "Rechercher une molécule",
+    "atomFilterLabel": "Filtrer par atome",
+    "badgeIon": "Ion",
+    "badgeRing": "Cycle",
+    "badgeStereoisomers": "+Stéréoisomères"
   },
   "missions": {
     "title": "Missions & Badges",
