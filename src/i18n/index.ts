@@ -162,7 +162,7 @@ const ACHIEVEMENT_EN: Record<string, { title: string; description: string }> = {
   codex_explorer: { title: 'Codex Explorer', description: 'Discover 50 distinct molecules in the lab.' },
   codex_scholar: { title: 'Molecular Scholar', description: 'Discover 150 distinct molecules.' },
   codex_savant: { title: 'Lab Savant', description: 'Discover 300 distinct molecules.' },
-  codex_grandmaster: { title: 'Living Encyclopedia', description: 'Discover all 512 molecules in the Codex!' },
+  codex_grandmaster: { title: 'Living Encyclopedia', description: 'Discover all 550 molecules in the Codex!' },
   organic_master: { title: 'Organic Grandmaster', description: 'Discover 50 molecules containing Carbon (C).' },
   ion_master: { title: 'High Voltage', description: 'Discover 15 different ions (cations or anions).' },
   ring_master: { title: 'Ring Architect', description: 'Discover 25 cyclic molecules.' },
@@ -171,6 +171,7 @@ const ACHIEVEMENT_EN: Record<string, { title: string; description: string }> = {
   neurochemist: { title: 'Neurochemist', description: 'Synthesize 3 neurotransmitters (Dopamine, Serotonin, Adrenaline, Noradrenaline, Acetylcholine, or Histamine).' },
   sweet_lab: { title: 'Sweet Alchemy', description: 'Synthesize both Glucose and Fructose (C₆H₁₂O₆ isomers).' },
   nuclear_pioneer: { title: 'Nuclear Pioneer', description: 'Synthesize 3 actinide or superheavy compounds (e.g. UO₂, UF₆, PuO₂, ThO₂, RfCl₄, HsO₄…).' },
+  redox_master: { title: 'Redox Master', description: 'Synthesize 4 key redox species (Fe₂(SO₄)₃, K₂Cr₂O₇, KMnO₄, Na₂S₂O₃, S₄O₆²⁻, S₂O₈²⁻, I₃⁻, MnSO₄, Cr₂(SO₄)₃, or Ce(SO₄)₂).' },
   periodic_alchemist: { title: 'Universal Alchemist', description: 'Discover at least 1 molecule for each of the 111 reactive elements!' },
 };
 
