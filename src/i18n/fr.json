@@ -1,0 +1,153 @@
+{
+  "app": {
+    "title": "Labo 118",
+    "subtitle": "Alchimie Périodique",
+    "tagline": "Assemblez des atomes en 3D et complétez les 118 éléments !"
+  },
+  "nav": {
+    "lab": "Laboratoire",
+    "periodic": "Tableau 118",
+    "codex": "Codex",
+    "missions": "Missions",
+    "daily": "Défi du jour",
+    "settings": "Paramètres"
+  },
+  "difficulty": {
+    "title": "Choisissez votre style de chimiste",
+    "subtitle": "Vous pourrez changer de mode à tout moment dans les paramètres.",
+    "strict": {
+      "name": "Mode Chimiste (Strict)",
+      "badge": "Règle de l'octet",
+      "desc": "Application rigoureuse de la valence maximale : un atome refuse l'aimantation si toutes ses liaisons sont saturées."
+    },
+    "simplified": {
+      "name": "Mode Découverte (Simplifié)",
+      "badge": "Recommandé pour débuter",
+      "desc": "Tolérance sur les valences intermédiaires et aide visuelle renforcée sur les liaisons disponibles."
+    },
+    "start": "Entrer au laboratoire"
+  },
+  "lab": {
+    "tools": {
+      "place": "Poser",
+      "move": "Déplacer",
+      "link": "Lier (cycles)",
+      "erase": "Gomme",
+      "fillH": "Compléter les H",
+      "undo": "Annuler (Ctrl+Z)",
+      "trash": "Vider le plateau",
+      "recenter": "Recentrer la vue",
+      "hints": "Indices",
+      "mute": "Mode muet",
+      "unmute": "Mode muet",
+      "chargeLabel": "Charge ionique",
+      "chargeLocked": "Débloqué en Période 3"
+    },
+    "dock": {
+      "title": "Atomes débloqués",
+      "searchPlaceholder": "Chercher (ex: C, Oxygène...)",
+      "allPeriods": "Toutes",
+      "allFamilies": "Toutes les familles",
+      "periodShort": "P{n}",
+      "empty": "Aucun atome ne correspond au filtre."
+    },
+    "status": {
+      "empty": "Cliquez ou glissez un atome sur la feuille 3D pour commencer",
+      "startHint": "Astuce : assemblez deux atomes H pour créer du Dihydrogène (H₂) !",
+      "moveHint": "Mode Déplacer : glissez un atome pour le repositionner ou l'aimanter à un autre.",
+      "linkSelectFirst": "Mode Lier : cliquez sur un 1er atome, puis sur un 2e pour fermer une liaison ou un cycle.",
+      "linkSelectSecond": "Cliquez sur un second atome à lier à {symbol} (Échap pour annuler).",
+      "eraseHint": "Mode Gomme : cliquez sur un atome ou une liaison (ou clic droit) pour supprimer.",
+      "valenceBlocked": "Valence maximale atteinte sur {symbol} (Mode Chimiste Strict).",
+      "knownMolecule": "Molécule connue : {name}",
+      "unknownAssembly": "Assemblage libre ({formula}) — pas encore dans la base"
+    }
+  },
+  "hints": {
+    "title": "Carnet d'indices",
+    "subtitle": "Besoin d'un coup de pouce ? Voici une molécule faisable avec vos atomes actuels.",
+    "freeReady": "1 indice gratuit prêt !",
+    "freeCooldown": "Recharge gratuite dans {time}",
+    "tier1": "Piste de départ (Atome initial)",
+    "tier2": "Recette exacte (Composition)",
+    "tier3": "Plan de montage (Formule & Squelette)",
+    "noneAvailable": "Bravo ! Vous avez déjà découvert toutes les molécules faisables avec vos atomes actuels. Réclamez vos missions pour débloquer de nouveaux éléments !",
+    "useFree": "Utiliser l'indice gratuit",
+    "buy": "Débloquer ({cost} Nₐ)",
+    "newTarget": "Autre molécule",
+    "notEnoughNa": "Solde Nₐ insuffisant"
+  },
+  "discovery": {
+    "newTitle": "Nouvelle molécule découverte !",
+    "dailyTitle": "Molécule du jour réussie !",
+    "academicToggle": "+ Infos académiques",
+    "hideAcademic": "Masquer les infos académiques",
+    "autoIsomersTitle": "Également débloqués automatiquement :",
+    "continue": "Continuer les expériences",
+    "molarMass": "Masse molaire",
+    "geometry": "Géométrie VSEPR",
+    "polarity": "Polarité / Charge",
+    "family": "Famille chimique",
+    "bonds": "Liaisons",
+    "iupac": "Nom IUPAC",
+    "pharmaNote": "Note pharmaceutique"
+  },
+  "periodic": {
+    "title": "Tableau Périodique des 118 Éléments",
+    "unlockedCount": "{count} / 118 éléments débloqués",
+    "locked": "Verrouillé",
+    "unlockCondition": "Condition de déblocage",
+    "atomicNumber": "Numéro atomique (Z)",
+    "atomicMass": "Masse atomique",
+    "periodGroup": "Période / Groupe",
+    "block": "Bloc",
+    "electronConfig": "Config. électronique",
+    "ionization": "1re ionisation",
+    "electronegativity": "Électronégativité",
+    "valences": "Valences usuelles",
+    "discoveredWith": "Molécules découvertes avec {symbol}",
+    "noneDiscoveredWith": "Aucune molécule contenant cet élément n'a encore été découverte.",
+    "families": {
+      "nonmetal": "Non-métal",
+      "noble_gas": "Gaz noble",
+      "alkali_metal": "Métal alcalin",
+      "alkaline_earth": "Alcalino-terreux",
+      "metalloid": "Métalloïde",
+      "halogen": "Halogène",
+      "post_transition": "Métal pauvre",
+      "transition_metal": "Métal de transition",
+      "lanthanide": "Lanthanide",
+      "actinide": "Actinide"
+    }
+  },
+  "codex": {
+    "title": "Codex des Molécules",
+    "searchPlaceholder": "Rechercher par nom, formule (ex: H2O, Aspirine)...",
+    "filterAll": "Toutes",
+    "filterDiscovered": "Découvertes",
+    "filterIons": "Ions",
+    "filterIsomers": "Isomères",
+    "filterRings": "Cycles",
+    "isomerGroupLabel": "Famille d'isomères — {formula} ({found}/{total})",
+    "undiscovered": "Molécule non découverte",
+    "loadInLab": "Recharger dans le labo"
+  },
+  "missions": {
+    "title": "Missions & Badges",
+    "periodGateBadge": "PALIER GAZ NOBLE — PÉRIODE {period}",
+    "claim": "Réclamer",
+    "claimed": "Réclamée",
+    "inProgress": "En cours",
+    "unlocksAtom": "Débloque {symbol} ({name})",
+    "achievementsTitle": "Badges Gaz Nobles & Succès",
+    "nobleBadgesTitle": "Les 7 Badges des Gaz Nobles"
+  },
+  "daily": {
+    "title": "Molécule du jour",
+    "locked": "Débloquez le Badge Néon (fin de Période 2) pour accéder au défi quotidien.",
+    "instruction": "Construisez cette molécule en 3D dans le laboratoire (seul son nom est révélé !) :",
+    "completed": "Défi du jour relevé ! Revenez demain pour entretenir votre série.",
+    "streak": "Série actuelle : {count} jour(s)",
+    "goToLab": "Construire dans le labo"
+  }
+}

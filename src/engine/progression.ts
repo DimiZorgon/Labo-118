@@ -1,0 +1,634 @@
+import { ATOM_BY_Z, NOBLE_GAS_BY_PERIOD } from '../data/atoms';
+import { MOLECULES, MOLECULE_BY_ID } from '../data/molecules';
+import { parseRawMoleculeGraph, type SimpleEdge, type SimpleNode } from './chemistry';
+import type {
+  AchievementDefinition,
+  HintLevelInfo,
+  MissionDefinition,
+  MoleculeDefinition,
+} from '../types/chemistry';
+
+export interface PlayerProgressSnapshot {
+  unlockedAtoms: Set<number>;
+  discoveredMolecules: Set<string>;
+  currentPeriod: number;
+  dailyCompletionsCount: number;
+}
+
+export interface MissionProgressResult {
+  progress: number;
+  target: number;
+  isComplete: boolean;
+}
+
+/**
+ * Counts how many constitutional isomer families have >= 2 discovered isomers.
+ */
+export function countDiscoveredIsomerPairs(
+  discoveredMolecules: Set<string>,
+  catalog: MoleculeDefinition[] = MOLECULES
+): number {
+  const byGroup = new Map<string, number>();
+  for (const mol of catalog) {
+    if (!mol.isomer_group_key) continue;
+    if (!discoveredMolecules.has(mol.id)) continue;
+    byGroup.set(mol.isomer_group_key, (byGroup.get(mol.isomer_group_key) ?? 0) + 1);
+  }
+  let pairs = 0;
+  for (const count of byGroup.values()) {
+    if (count >= 2) pairs++;
+  }
+  return pairs;
+}
+
+export function evaluateMissionProgress(
+  mission: MissionDefinition,
+  snapshot: PlayerProgressSnapshot,
+  catalog: MoleculeDefinition[] = MOLECULES
+): MissionProgressResult {
+  const p = mission.params_json;
+  switch (mission.mission_type) {
+    case 'specific_molecule': {
+      const slug = p.moleculeSlug ?? '';
+      const has = snapshot.discoveredMolecules.has(slug) ? 1 : 0;
+      return { progress: has, target: 1, isComplete: has >= 1 };
+    }
+    case 'total_molecules': {
+      const target = p.targetCount ?? 1;
+      const progress = snapshot.discoveredMolecules.size;
+      return { progress, target, isComplete: progress >= target };
+    }
+    case 'discover_with_atom': {
+      const z = p.atomicNumber ?? 1;
+      const target = p.targetCount ?? 1;
+      let count = 0;
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && (mol.atom_composition[z] ?? 0) > 0) {
+          count++;
+        }
+      }
+      return { progress: count, target, isComplete: count >= target };
+    }
+    case 'discover_ion': {
+      const target = p.targetCount ?? 1;
+      let count = 0;
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && mol.is_ion) {
+          count++;
+        }
+      }
+      return { progress: count, target, isComplete: count >= target };
+    }
+    case 'discover_ring': {
+      const target = p.targetCount ?? 1;
+      let count = 0;
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && mol.has_ring) {
+          count++;
+        }
+      }
+      return { progress: count, target, isComplete: count >= target };
+    }
+    case 'discover_isomer': {
+      const target = p.targetCount ?? 1;
+      const pairs = countDiscoveredIsomerPairs(snapshot.discoveredMolecules, catalog);
+      return { progress: pairs, target, isComplete: pairs >= target };
+    }
+    case 'daily_streak': {
+      const target = p.targetCount ?? 1;
+      const progress = snapshot.dailyCompletionsCount;
+      return { progress, target, isComplete: progress >= target };
+    }
+    case 'period_elements_count': {
+      const target = p.targetCount ?? 1;
+      const periodFilter = p.period ?? 0;
+      let count = 0;
+      for (const z of snapshot.unlockedAtoms) {
+        if (periodFilter === 0) {
+          count++;
+        } else if (ATOM_BY_Z.get(z)?.period === periodFilter) {
+          count++;
+        }
+      }
+      return { progress: count, target, isComplete: count >= target };
+    }
+    default:
+      return { progress: 0, target: 1, isComplete: false };
+  }
+}
+
+export function evaluateAchievement(
+  achievement: AchievementDefinition,
+  snapshot: PlayerProgressSnapshot,
+  catalog: MoleculeDefinition[] = MOLECULES
+): boolean {
+  const c = achievement.condition_json;
+  switch (c.kind) {
+    case 'noble_badge':
+      return c.atomicNumber !== undefined && snapshot.unlockedAtoms.has(c.atomicNumber);
+    case 'specific_any':
+      return (c.moleculeSlugs ?? []).some((slug) => snapshot.discoveredMolecules.has(slug));
+    case 'molecules_with_atom': {
+      const z = c.atomicNumber ?? 6;
+      let count = 0;
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && (mol.atom_composition[z] ?? 0) > 0) {
+          count++;
+        }
+      }
+      return count >= c.target;
+    }
+    case 'isomer_pairs':
+      return countDiscoveredIsomerPairs(snapshot.discoveredMolecules, catalog) >= c.target;
+    case 'ions_count': {
+      let count = 0;
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && mol.is_ion) count++;
+      }
+      return count >= c.target;
+    }
+    case 'rings_count': {
+      let count = 0;
+      for (const mol of catalog) {
+        if (snapshot.discoveredMolecules.has(mol.id) && mol.has_ring) count++;
+      }
+      return count >= c.target;
+    }
+    case 'daily_count':
+      return snapshot.dailyCompletionsCount >= c.target;
+    case 'total_atoms':
+      return snapshot.unlockedAtoms.size >= c.target;
+    case 'total_molecules':
+      return snapshot.discoveredMolecules.size >= c.target;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Checks whether a molecule can currently be built with the player's unlocked atoms and period (ions need Period 3+).
+ */
+export function isMoleculeCraftable(
+  mol: MoleculeDefinition,
+  unlockedAtoms: Set<number>,
+  currentPeriod: number
+): boolean {
+  if (mol.is_ion && currentPeriod < 3) return false;
+  for (const zStr of Object.keys(mol.atom_composition)) {
+    if (!unlockedAtoms.has(Number(zStr))) return false;
+  }
+  return true;
+}
+
+/**
+ * Computes current highest unlocked period (1..7) from unlocked noble gases.
+ */
+export function computeCurrentPeriod(unlockedAtoms: Set<number>): number {
+  let period = 1;
+  for (let p = 1; p <= 6; p++) {
+    if (unlockedAtoms.has(NOBLE_GAS_BY_PERIOD[p])) {
+      period = p + 1;
+    }
+  }
+  return period;
+}
+
+/**
+ * Deterministic Daily Molecule selector based on YYYY-MM-DD date string.
+ * Picks from accessible, iconic P2-P3+ molecules (always craftable once Period 2 is finished,
+ * or filtered to player's craftable pool if desired).
+ */
+export function getDailyMoleculeForDate(
+  dateIso: string,
+  catalog: MoleculeDefinition[] = MOLECULES
+): MoleculeDefinition {
+  // Iconic pool craftable with Period 2 + Period 3 core elements (or Period 2 alone so any P3 player can solve it!)
+  const pool = catalog.filter(
+    (m) =>
+      m.slug !== 'h2' &&
+      !m.is_ion &&
+      m.min_period_required <= 2 &&
+      m.atom_count <= 24
+  );
+  const safePool = pool.length > 0 ? pool : catalog;
+
+  let hash = 2166136261;
+  for (let i = 0; i < dateIso.length; i++) {
+    hash ^= dateIso.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const idx = (hash >>> 0) % safePool.length;
+  return safePool[idx];
+}
+
+export function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function shiftIsoDate(dateIso: string, deltaDays: number): string {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+/**
+ * Computes the true consecutive-day Daily Molecule streak ending on `todayIso`
+ * (or on yesterday if today's challenge hasn't been completed yet).
+ * Skipped calendar days reset the streak cleanly.
+ */
+export function computeDailyStreak(
+  completedDates: string[],
+  todayIso: string = getTodayIsoDate()
+): number {
+  if (completedDates.length === 0) return 0;
+  const dateSet = new Set(completedDates);
+  let cursor = dateSet.has(todayIso) ? todayIso : shiftIsoDate(todayIso, -1);
+  if (!dateSet.has(cursor)) return 0;
+
+  let streak = 0;
+  while (dateSet.has(cursor)) {
+    streak++;
+    cursor = shiftIsoDate(cursor, -1);
+  }
+  return streak;
+}
+
+/**
+ * Picks an undiscovered craftable molecule for the lightbulb hint system,
+ * prioritizing simpler/lower-tier molecules first.
+ */
+export function pickHintTargetMolecule(
+  unlockedAtoms: Set<number>,
+  discoveredMolecules: Set<string>,
+  currentPeriod: number,
+  excludeId?: string,
+  catalog: MoleculeDefinition[] = MOLECULES
+): MoleculeDefinition | null {
+  const candidates = catalog
+    .filter(
+      (m) =>
+        !discoveredMolecules.has(m.id) &&
+        isMoleculeCraftable(m, unlockedAtoms, currentPeriod)
+    )
+    .sort((a, b) => a.difficulty_tier - b.difficulty_tier || a.atom_count - b.atom_count);
+
+  if (candidates.length === 0) return null;
+  if (excludeId && candidates.length > 1) {
+    const alt = candidates.find((m) => m.id !== excludeId);
+    if (alt) return alt;
+  }
+  return candidates[0];
+}
+
+export const HINT_COSTS: Record<1 | 2 | 3, number> = {
+  1: 10,
+  2: 20,
+  3: 35,
+};
+
+function findSmallestRingSize(nodes: SimpleNode[], edges: SimpleEdge[]): number {
+  const n = nodes.length;
+  if (n < 3 || edges.length < 3) return 0;
+  const idToIdx = new Map<string, number>();
+  nodes.forEach((nd, i) => idToIdx.set(nd.id, i));
+  const adj: number[][] = Array.from({ length: n }, () => []);
+  for (const e of edges) {
+    const u = idToIdx.get(e.source);
+    const v = idToIdx.get(e.target);
+    if (u !== undefined && v !== undefined) {
+      adj[u].push(v);
+      adj[v].push(u);
+    }
+  }
+  let best = Infinity;
+  for (const e of edges) {
+    const start = idToIdx.get(e.source)!;
+    const goal = idToIdx.get(e.target)!;
+    const dist = new Int16Array(n).fill(-1);
+    const queue = [start];
+    dist[start] = 0;
+    let head = 0;
+    while (head < queue.length) {
+      const u = queue[head++];
+      if (dist[u] + 1 >= best) break;
+      for (const v of adj[u]) {
+        if ((u === start && v === goal) || (u === goal && v === start)) continue;
+        if (v === goal) {
+          best = Math.min(best, dist[u] + 2);
+          break;
+        }
+        if (dist[v] === -1) {
+          dist[v] = dist[u] + 1;
+          queue.push(v);
+        }
+      }
+    }
+  }
+  return best === Infinity ? 0 : best;
+}
+
+function formatElectronInstruction(charge: number): string {
+  if (charge === 0) return '';
+  const abs = Math.abs(charge);
+  const plural = abs > 1 ? 's' : '';
+  const chargeTxt = abs === 1 ? (charge > 0 ? '+1' : '−1') : charge > 0 ? `+${abs}` : `${abs}−`;
+  if (charge < 0) {
+    return `ajoutez ${abs} électron${plural} (+${abs} e⁻) pour obtenir la charge ${chargeTxt}`;
+  }
+  return `retirez ${abs} électron${plural} (−${abs} e⁻) pour obtenir la charge ${chargeTxt}`;
+}
+
+function describeHeavyBackbone(
+  heavyNodes: SimpleNode[],
+  heavyEdges: SimpleEdge[],
+  startNode: SimpleNode,
+  ringSize: number
+): string {
+  if (heavyNodes.length === 0) return '2 atomes H liés directement (H–H)';
+  if (heavyNodes.length === 1) return `1 seul atome central (${startNode.symbol})`;
+
+  const idToIdx = new Map<string, number>();
+  heavyNodes.forEach((n, i) => idToIdx.set(n.id, i));
+  const adj: number[][] = Array.from({ length: heavyNodes.length }, () => []);
+  for (const e of heavyEdges) {
+    const u = idToIdx.get(e.source);
+    const v = idToIdx.get(e.target);
+    if (u !== undefined && v !== undefined) {
+      adj[u].push(v);
+      adj[v].push(u);
+    }
+  }
+
+  if (ringSize > 0) {
+    const counts = new Map<string, number>();
+    for (const hn of heavyNodes) counts.set(hn.symbol, (counts.get(hn.symbol) ?? 0) + 1);
+    const summary = Array.from(counts.entries())
+      .map(([sym, c]) => (c > 1 ? `${c}× ${sym}` : sym))
+      .join(' + ');
+    return `cycle à ${ringSize} chaînons (ossature lourde : ${summary})`;
+  }
+
+  // Try to trace a simple linear heavy chain if max heavy degree <= 2
+  const maxDeg = Math.max(...adj.map((a) => a.length));
+  if (maxDeg <= 2 && heavyNodes.length <= 6) {
+    const startIdx = adj.findIndex((a) => a.length === 1);
+    if (startIdx >= 0) {
+      const chain: string[] = [];
+      const visited = new Set<number>();
+      let cur: number | undefined = startIdx;
+      while (cur !== undefined) {
+        visited.add(cur);
+        chain.push(heavyNodes[cur].symbol);
+        cur = adj[cur].find((nb) => !visited.has(nb));
+      }
+      if (chain.length === heavyNodes.length) {
+        return `chaîne ${chain.join(' — ')}`;
+      }
+    }
+  }
+
+  // Otherwise describe central atom & its direct heavy neighbors
+  const startIdx = idToIdx.get(startNode.id)!;
+  const neighCounts = new Map<string, number>();
+  for (const nbIdx of adj[startIdx]) {
+    const sym = heavyNodes[nbIdx].symbol;
+    neighCounts.set(sym, (neighCounts.get(sym) ?? 0) + 1);
+  }
+  const neighStr = Array.from(neighCounts.entries())
+    .map(([sym, c]) => (c > 1 ? `${c}× ${sym}` : sym))
+    .join(', ');
+  return `atome central ${startNode.symbol} relié directement à ${neighStr} (${heavyNodes.length} atomes lourds au total)`;
+}
+
+export function buildHintTiers(
+  moleculeId: string,
+  catalog: MoleculeDefinition[] = MOLECULES
+): HintLevelInfo[] {
+  const mol = catalog.find((m) => m.id === moleculeId) ?? MOLECULE_BY_ID.get(moleculeId);
+  if (!mol) return [];
+
+  const { nodes, edges } = parseRawMoleculeGraph(mol.graph_json, mol.charge);
+  const heavyNodes = nodes.filter((n) => n.atomicNumber !== 1);
+  const heavyIdSet = new Set(heavyNodes.map((n) => n.id));
+  const heavyEdges = edges.filter((e) => heavyIdSet.has(e.source) && heavyIdSet.has(e.target));
+
+  // Count full degree & heavy degree per node to pick the clearest starting atom
+  const fullDeg = new Map<string, number>();
+  const heavyDeg = new Map<string, number>();
+  for (const n of nodes) {
+    fullDeg.set(n.id, 0);
+    heavyDeg.set(n.id, 0);
+  }
+  for (const e of edges) {
+    fullDeg.set(e.source, (fullDeg.get(e.source) ?? 0) + 1);
+    fullDeg.set(e.target, (fullDeg.get(e.target) ?? 0) + 1);
+    if (heavyIdSet.has(e.source) && heavyIdSet.has(e.target)) {
+      heavyDeg.set(e.source, (heavyDeg.get(e.source) ?? 0) + 1);
+      heavyDeg.set(e.target, (heavyDeg.get(e.target) ?? 0) + 1);
+    }
+  }
+
+  const startPool = heavyNodes.length > 0 ? heavyNodes : nodes;
+  const startNode = startPool
+    .slice()
+    .sort((a, b) => {
+      const hdDiff = (heavyDeg.get(b.id) ?? 0) - (heavyDeg.get(a.id) ?? 0);
+      if (hdDiff !== 0) return hdDiff;
+      const fdDiff = (fullDeg.get(b.id) ?? 0) - (fullDeg.get(a.id) ?? 0);
+      if (fdDiff !== 0) return fdDiff;
+      if (a.atomicNumber === 6 && b.atomicNumber !== 6) return -1;
+      if (b.atomicNumber === 6 && a.atomicNumber !== 6) return 1;
+      return b.atomicNumber - a.atomicNumber;
+    })[0];
+
+  const startAtom = ATOM_BY_Z.get(startNode.atomicNumber);
+  const startLabel = startAtom ? `${startAtom.name_fr} (${startAtom.symbol})` : startNode.symbol;
+  const ringSize = mol.has_ring ? findSmallestRingSize(heavyNodes, heavyEdges) : 0;
+
+  // Exact recipe counts: heavy atoms sorted by count desc, then H at the end
+  const recipeParts = Object.entries(mol.atom_composition)
+    .map(([zStr, qty]) => ({ z: Number(zStr), sym: ATOM_BY_Z.get(Number(zStr))?.symbol ?? '?', qty }))
+    .sort((a, b) => {
+      if (a.z === 1) return 1;
+      if (b.z === 1) return -1;
+      return b.qty - a.qty || a.sym.localeCompare(b.sym);
+    })
+    .map((x) => `${x.qty}× ${x.sym}`);
+
+  // Direct neighbors of starting atom
+  const startNeighCounts = new Map<string, number>();
+  for (const e of edges) {
+    let otherId: string | null = null;
+    if (e.source === startNode.id) otherId = e.target;
+    else if (e.target === startNode.id) otherId = e.source;
+    if (!otherId) continue;
+    const otherSym = nodes.find((n) => n.id === otherId)?.symbol ?? '?';
+    startNeighCounts.set(otherSym, (startNeighCounts.get(otherSym) ?? 0) + 1);
+  }
+  const startNeighSummary = Array.from(startNeighCounts.entries())
+    .map(([sym, c]) => `${c}× ${sym}`)
+    .join(', ');
+
+  const electronNote = formatElectronInstruction(mol.charge);
+  const backbone = describeHeavyBackbone(heavyNodes, heavyEdges, startNode, ringSize);
+  const hasH = (mol.atom_composition[1] ?? 0) > 0;
+
+  const tier1Parts = [
+    `Commencez par poser un atome de ${startLabel}.`,
+    ringSize > 0
+      ? `Forme un cycle à ${ringSize} atomes.`
+      : heavyNodes.length > 1
+        ? `Comporte ${heavyNodes.length} atomes lourds (hors H).`
+        : '1 seul atome central.',
+    electronNote ? `Ion : ${electronNote}.` : '',
+    `Famille : ${mol.academic_info_json.chemical_family}.`,
+  ].filter(Boolean);
+
+  const tier2Parts = [
+    `Recette exacte : ${recipeParts.join(', ')}.`,
+    `L’atome de départ ${startNode.symbol} est relié à : ${startNeighSummary}.`,
+    electronNote ? `Charge : ${electronNote}.` : '',
+  ].filter(Boolean);
+
+  const tier3Parts = [
+    `${mol.name_fr} (${mol.formula}) — ${backbone}.`,
+    hasH && heavyNodes.length > 0
+      ? `Astuce : assemblez uniquement le squelette lourd puis cliquez sur « Compléter les H » !`
+      : '',
+  ].filter(Boolean);
+
+  return [
+    {
+      level: 1,
+      cost: HINT_COSTS[1],
+      label: 'Piste de départ',
+      content: tier1Parts.join(' '),
+      startAtomZ: startNode.atomicNumber,
+      startAtomSymbol: startNode.symbol,
+    },
+    {
+      level: 2,
+      cost: HINT_COSTS[2],
+      label: 'Recette exacte',
+      content: tier2Parts.join(' '),
+    },
+    {
+      level: 3,
+      cost: HINT_COSTS[3],
+      label: 'Plan de montage',
+      content: tier3Parts.join(' '),
+    },
+  ];
+}
+
+/**
+ * Passive Nₐ recharge: +5 Nₐ every 3 minutes, capped at +30 Nₐ per claim,
+ * guaranteeing a player is never permanently stuck without hints.
+ */
+export const PASSIVE_NA_INTERVAL_MS = 3 * 60 * 1000;
+export const PASSIVE_NA_STEP = 5;
+export const PASSIVE_NA_CAP = 30;
+export const FREE_HINT_COOLDOWN_MS = 5 * 60 * 1000;
+
+export function calculatePassiveNaAvailable(lastClaimIso: string, nowMs = Date.now()): number {
+  const last = Date.parse(lastClaimIso);
+  if (!Number.isFinite(last)) return 0;
+  const elapsed = Math.max(0, nowMs - last);
+  const steps = Math.floor(elapsed / PASSIVE_NA_INTERVAL_MS);
+  return Math.min(PASSIVE_NA_CAP, steps * PASSIVE_NA_STEP);
+}
+
+export function getFreeHintRemainingMs(lastFreeHintIso: string | null, nowMs = Date.now()): number {
+  if (!lastFreeHintIso) return 0;
+  const last = Date.parse(lastFreeHintIso);
+  if (!Number.isFinite(last)) return 0;
+  return Math.max(0, FREE_HINT_COOLDOWN_MS - (nowMs - last));
+}
+
+/**
+ * Anti-softlock progression simulator:
+ * Starts ONLY from Hydrogen (Z=1), zero discovered molecules, Period 1,
+ * and iteratively discovers all craftable seed molecules & claims all completed missions
+ * (including completing daily challenges once Period 3 unlocks) until fixed point.
+ */
+export function simulateFullProgression(
+  missions: MissionDefinition[],
+  catalog: MoleculeDefinition[] = MOLECULES
+): {
+  unlockedAtoms: Set<number>;
+  discoveredMolecules: Set<string>;
+  currentPeriod: number;
+  unreachedAtoms: number[];
+  unclaimedMissions: string[];
+} {
+  const unlockedAtoms = new Set<number>([1]);
+  const discoveredMolecules = new Set<string>();
+  const claimedMissions = new Set<string>();
+  let currentPeriod = 1;
+  let dailyCompletionsCount = 0;
+
+  let changed = true;
+  let safetyRounds = 0;
+
+  while (changed && safetyRounds < 200) {
+    changed = false;
+    safetyRounds++;
+
+    // 1. Discover every craftable molecule in catalog
+    for (const mol of catalog) {
+      if (!discoveredMolecules.has(mol.id) && isMoleculeCraftable(mol, unlockedAtoms, currentPeriod)) {
+        discoveredMolecules.add(mol.id);
+        changed = true;
+      }
+    }
+
+    // 2. Once Period 3 is reached (Ne badge unlocked), daily challenges are accessible
+    if (currentPeriod >= 3 && dailyCompletionsCount < 7) {
+      dailyCompletionsCount = 7;
+      changed = true;
+    }
+
+    // 3. Evaluate & claim every eligible mission in unlocked periods
+    for (const m of missions) {
+      if (claimedMissions.has(m.id)) continue;
+      if (m.required_period > currentPeriod) continue;
+      const evalRes = evaluateMissionProgress(
+        m,
+        { unlockedAtoms, discoveredMolecules, currentPeriod, dailyCompletionsCount },
+        catalog
+      );
+      if (evalRes.isComplete) {
+        claimedMissions.add(m.id);
+        if (m.reward_atomic_number !== null) {
+          unlockedAtoms.add(m.reward_atomic_number);
+        }
+        const nextPeriod = computeCurrentPeriod(unlockedAtoms);
+        if (nextPeriod > currentPeriod) {
+          currentPeriod = nextPeriod;
+        }
+        changed = true;
+      }
+    }
+  }
+
+  const unreachedAtoms: number[] = [];
+  for (let z = 1; z <= 118; z++) {
+    if (!unlockedAtoms.has(z)) unreachedAtoms.push(z);
+  }
+  const unclaimedMissions = missions.filter((m) => !claimedMissions.has(m.id)).map((m) => m.id);
+
+  return {
+    unlockedAtoms,
+    discoveredMolecules,
+    currentPeriod,
+    unreachedAtoms,
+    unclaimedMissions,
+  };
+}

@@ -1,0 +1,106 @@
+[
+  {
+    "slug": "thiamazole",
+    "name_fr": "Thiamazole (Méthimazole)",
+    "name_en": "Thiamazole",
+    "fun_description_fr": "Petite molécule soufrée antithyroïdienne issue du catalogue hospitalier !",
+    "academic_info_json": {
+      "chemical_family": "Antithyroïdien (imidazole soufré)",
+      "pharma_note": "Catalogue hospitalier : traitement de l’hyperthyroïdie."
+    },
+    "graph": {
+      "nodes": [
+        { "id": "n1", "symbol": "N" },
+        { "id": "c2", "symbol": "C" },
+        { "id": "n3", "symbol": "N" },
+        { "id": "c4", "symbol": "C" },
+        { "id": "c5", "symbol": "C" },
+        { "id": "s1", "symbol": "S" },
+        { "id": "c6", "symbol": "C" },
+        { "id": "h1", "symbol": "H" },
+        { "id": "h2", "symbol": "H" },
+        { "id": "h3", "symbol": "H" },
+        { "id": "h4", "symbol": "H" },
+        { "id": "h5", "symbol": "H" },
+        { "id": "h6", "symbol": "H" }
+      ],
+      "edges": [
+        { "source": "n1", "target": "c2" },
+        { "source": "c2", "target": "n3" },
+        { "source": "n3", "target": "c4" },
+        { "source": "c4", "target": "c5" },
+        { "source": "c5", "target": "n1" },
+        { "source": "c2", "target": "s1" },
+        { "source": "n1", "target": "c6" },
+        { "source": "n3", "target": "h1" },
+        { "source": "c4", "target": "h2" },
+        { "source": "c5", "target": "h3" },
+        { "source": "c6", "target": "h4" },
+        { "source": "c6", "target": "h5" },
+        { "source": "c6", "target": "h6" }
+      ]
+    }
+  },
+  {
+    "slug": "4-aminopyridine",
+    "name_fr": "4-Aminopyridine (Fampridine)",
+    "name_en": "4-Aminopyridine",
+    "fun_description_fr": "Petite molécule neurologique aidant la marche dans la sclérose en plaques.",
+    "graph": {
+      "nodes": [
+        { "id": "n1", "symbol": "N" },
+        { "id": "c2", "symbol": "C" },
+        { "id": "c3", "symbol": "C" },
+        { "id": "c4", "symbol": "C" },
+        { "id": "c5", "symbol": "C" },
+        { "id": "c6", "symbol": "C" },
+        { "id": "n7", "symbol": "N" },
+        { "id": "h1", "symbol": "H" },
+        { "id": "h2", "symbol": "H" },
+        { "id": "h3", "symbol": "H" },
+        { "id": "h4", "symbol": "H" },
+        { "id": "h5", "symbol": "H" },
+        { "id": "h6", "symbol": "H" }
+      ],
+      "edges": [
+        { "source": "n1", "target": "c2" },
+        { "source": "c2", "target": "c3" },
+        { "source": "c3", "target": "c4" },
+        { "source": "c4", "target": "c5" },
+        { "source": "c5", "target": "c6" },
+        { "source": "c6", "target": "n1" },
+        { "source": "c4", "target": "n7" },
+        { "source": "c2", "target": "h1" },
+        { "source": "c3", "target": "h2" },
+        { "source": "c5", "target": "h3" },
+        { "source": "c6", "target": "h4" },
+        { "source": "n7", "target": "h5" },
+        { "source": "n7", "target": "h6" }
+      ]
+    }
+  },
+  {
+    "name_fr": "Adalimumab",
+    "name_en": "Adalimumab",
+    "graph": {
+      "nodes": [{ "id": "a0", "symbol": "C" }],
+      "edges": []
+    }
+  },
+  {
+    "name_fr": "Chlorhydrate de morphine",
+    "name_en": "Morphine hydrochloride",
+    "graph": {
+      "nodes": [{ "id": "a0", "symbol": "C" }],
+      "edges": []
+    }
+  },
+  {
+    "name_fr": "Insuline humaine",
+    "name_en": "Human insulin",
+    "graph": {
+      "nodes": [{ "id": "a0", "symbol": "C" }],
+      "edges": []
+    }
+  }
+]

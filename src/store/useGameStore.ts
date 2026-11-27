@@ -1,0 +1,900 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { ATOM_BY_Z, NOBLE_GAS_BY_PERIOD } from '../data/atoms';
+import { ACHIEVEMENTS } from '../data/achievements';
+import { MISSIONS } from '../data/missions';
+import { MOLECULES, MOLECULE_BY_HASH, MOLECULE_BY_ID } from '../data/molecules';
+import {
+  canAcceptMoreBonds,
+  computeCanonicalGraphHash,
+  computeDisplayFormula,
+  deduceBondOrders,
+  isConnectedGraph,
+  parseRawMoleculeGraph,
+  saturateWithHydrogens,
+} from '../engine/chemistry';
+import { solveMoleculeGeometry3D } from '../engine/geometry3d';
+import {
+  calculatePassiveNaAvailable,
+  computeCurrentPeriod,
+  computeDailyStreak,
+  evaluateAchievement,
+  evaluateMissionProgress,
+  getDailyMoleculeForDate,
+  getFreeHintRemainingMs,
+  getTodayIsoDate,
+  HINT_COSTS,
+  pickHintTargetMolecule,
+} from '../engine/progression';
+import type {
+  ActiveTool,
+  ActiveView,
+  DifficultyMode,
+  GraphEdge,
+  GraphNode,
+  HintState,
+  MoleculeDefinition,
+  UserDiscoveryRecord,
+  WorkbenchSnapshot,
+} from '../types/chemistry';
+import { soundEngine } from '../utils/soundEngine';
+
+let nextUid = 1;
+function genId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}_${nextUid++}`;
+}
+
+const memoryMap = new Map<string, string>();
+const safeStorage: StateStorage = {
+  getItem: (name) => {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(name);
+    }
+    return memoryMap.get(name) ?? null;
+  },
+  setItem: (name, value) => {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(name, value);
+    } else {
+      memoryMap.set(name, value);
+    }
+  },
+  removeItem: (name) => {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(name);
+    } else {
+      memoryMap.delete(name);
+    }
+  },
+};
+
+export interface DiscoveryEvent {
+  molecule: MoleculeDefinition;
+  isDailyChallenge: boolean;
+  rewardNa: number;
+}
+
+export interface NotificationToast {
+  id: string;
+  title: string;
+  body?: string;
+  tone: 'info' | 'success' | 'warning' | 'noble';
+}
+
+interface GameState {
+  // Navigation & onboarding
+  activeView: ActiveView;
+  hasChosenDifficulty: boolean;
+  difficultyMode: DifficultyMode;
+  muted: boolean;
+
+  // 3D Workbench state
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  charge: number;
+  history: WorkbenchSnapshot[];
+  selectedAtomZ: number;
+  activeTool: ActiveTool;
+  linkSourceNodeId: string | null;
+  cameraResetTrigger: number;
+  lastMatchedMoleculeId: string | null;
+  currentFormula: string;
+  statusBanner: string | null;
+
+  // Player progression
+  unlockedAtoms: number[];
+  discoveredMolecules: Record<string, UserDiscoveryRecord>;
+  claimedMissions: string[];
+  unlockedAchievements: string[];
+  naBalance: number;
+  lastPassiveClaimAt: string;
+  lastFreeHintAt: string | null;
+  activeHint: HintState | null;
+  dailyStreak: number;
+  completedDailyDates: string[];
+
+  // Modals / feedback
+  pendingDiscovery: DiscoveryEvent | null;
+  toasts: NotificationToast[];
+
+  // Actions — UI & settings
+  setActiveView: (view: ActiveView) => void;
+  chooseDifficulty: (mode: DifficultyMode) => void;
+  setDifficultyMode: (mode: DifficultyMode) => void;
+  toggleMute: () => void;
+  dismissDiscovery: () => void;
+  dismissToast: (id: string) => void;
+  pushToast: (toast: Omit<NotificationToast, 'id'>) => void;
+
+  // Actions — 3D Workbench
+  setSelectedAtomZ: (z: number) => void;
+  setActiveTool: (tool: ActiveTool) => void;
+  setLinkSourceNodeId: (id: string | null) => void;
+  triggerCameraRecenter: () => void;
+  addAtomAtPosition: (
+    z: number,
+    position: [number, number, number],
+    snapToNodeId?: string | null
+  ) => boolean;
+  bondNodes: (sourceId: string, targetId: string) => boolean;
+  beginAtomMove: () => void;
+  moveAtomPosition: (nodeId: string, position: [number, number, number]) => void;
+  finishAtomMove: (nodeId: string, snapToNodeId?: string | null) => boolean;
+  removeAtom: (nodeId: string) => void;
+  removeEdge: (edgeId: string) => void;
+  setCharge: (delta: number) => void;
+  resetCharge: () => void;
+  fillHydrogens: () => number;
+  undo: () => void;
+  clearWorkbench: () => void;
+  loadMoleculeInLab: (moleculeId: string) => void;
+
+  // Actions — Progression, Missions, Hints & Economy
+  claimMission: (missionId: string) => boolean;
+  claimPassiveNa: () => number;
+  ensureHintTarget: (forceNew?: boolean) => void;
+  unlockNextHintTier: (useFree: boolean) => boolean;
+  resetAllProgress: () => void;
+}
+
+function evaluateWorkbenchMatch(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  charge: number
+): { formula: string; matched: MoleculeDefinition | null } {
+  if (nodes.length === 0) return { formula: '', matched: null };
+  const formula = computeDisplayFormula(nodes, charge);
+  if (!isConnectedGraph(nodes, edges)) {
+    return { formula, matched: null };
+  }
+  const hash = computeCanonicalGraphHash(nodes, edges, charge);
+  const matched = MOLECULE_BY_HASH.get(hash) ?? null;
+  return { formula: matched ? matched.formula : formula, matched };
+}
+
+export const useGameStore = create<GameState>()(
+  persist(
+    (set, get) => {
+      const checkAchievementsAndMissions = () => {
+        const state = get();
+        const unlockedSet = new Set(state.unlockedAtoms);
+        const discoveredSet = new Set(Object.keys(state.discoveredMolecules));
+        const currentPeriod = computeCurrentPeriod(unlockedSet);
+        const snapshot = {
+          unlockedAtoms: unlockedSet,
+          discoveredMolecules: discoveredSet,
+          currentPeriod,
+          dailyCompletionsCount: state.completedDailyDates.length,
+        };
+
+        const newlyUnlockedAch: string[] = [];
+        let bonusNa = 0;
+
+        for (const ach of ACHIEVEMENTS) {
+          if (state.unlockedAchievements.includes(ach.id)) continue;
+          if (evaluateAchievement(ach, snapshot, MOLECULES)) {
+            newlyUnlockedAch.push(ach.id);
+            bonusNa += ach.reward_na;
+          }
+        }
+
+        if (newlyUnlockedAch.length > 0) {
+          set((s) => ({
+            unlockedAchievements: [...s.unlockedAchievements, ...newlyUnlockedAch],
+            naBalance: s.naBalance + bonusNa,
+          }));
+          for (const id of newlyUnlockedAch) {
+            const def = ACHIEVEMENTS.find((a) => a.id === id);
+            if (def) {
+              get().pushToast({
+                title: `Succès débloqué : ${def.title_fr}`,
+                body: `+${def.reward_na} Nₐ`,
+                tone: def.is_noble_badge ? 'noble' : 'success',
+              });
+            }
+          }
+        }
+      };
+
+      const applyGraphUpdate = (
+        nextNodesRaw: GraphNode[],
+        nextEdgesRaw: GraphEdge[],
+        nextCharge: number,
+        recordHistory = true,
+        relaxGeometry = true
+      ) => {
+        const prev = get();
+        const history = recordHistory
+          ? [...prev.history.slice(-24), { nodes: prev.nodes, edges: prev.edges, charge: prev.charge }]
+          : prev.history;
+
+        const deducedEdges = deduceBondOrders(nextNodesRaw, nextEdgesRaw, nextCharge);
+        const relaxedNodes = relaxGeometry
+          ? solveMoleculeGeometry3D(nextNodesRaw, deducedEdges, nextCharge, 90)
+          : nextNodesRaw;
+
+        const { formula, matched } = evaluateWorkbenchMatch(relaxedNodes, deducedEdges, nextCharge);
+
+        // Check new discovery & Daily Molecule completion
+        let pendingDiscovery = prev.pendingDiscovery;
+        let nextDiscovered = prev.discoveredMolecules;
+        let nextNa = prev.naBalance;
+        let nextDailyDates = prev.completedDailyDates;
+        let nextStreak = prev.dailyStreak;
+        let nextActiveHint = prev.activeHint;
+
+        if (matched) {
+          const isNew = !prev.discoveredMolecules[matched.id];
+          const currentPeriod = computeCurrentPeriod(new Set(prev.unlockedAtoms));
+          const today = getTodayIsoDate();
+          const dailyMol = getDailyMoleculeForDate(today, MOLECULES);
+          const isDailyHit =
+            currentPeriod >= 3 &&
+            dailyMol.id === matched.id &&
+            !prev.completedDailyDates.includes(today);
+
+          if (isNew || isDailyHit) {
+            const rewardNa = (isNew ? matched.reward_na : 0) + (isDailyHit ? 100 : 0);
+            nextNa += rewardNa;
+
+            if (isNew) {
+              nextDiscovered = {
+                ...prev.discoveredMolecules,
+                [matched.id]: {
+                  moleculeId: matched.id,
+                  discoveredAt: new Date().toISOString(),
+                  discoveredVia: isDailyHit ? 'daily' : 'sandbox',
+                },
+              };
+            }
+            if (isDailyHit) {
+              nextDailyDates = [...prev.completedDailyDates, today];
+              nextStreak = computeDailyStreak(nextDailyDates, today);
+            }
+            if (prev.activeHint?.targetMoleculeId === matched.id) {
+              nextActiveHint = null;
+            }
+
+            pendingDiscovery = {
+              molecule: matched,
+              isDailyChallenge: isDailyHit,
+              rewardNa,
+            };
+            soundEngine.playMoleculeDiscovered();
+          }
+        }
+
+        set({
+          nodes: relaxedNodes,
+          edges: deducedEdges,
+          charge: nextCharge,
+          history,
+          lastMatchedMoleculeId: matched?.id ?? null,
+          currentFormula: formula,
+          discoveredMolecules: nextDiscovered,
+          naBalance: nextNa,
+          completedDailyDates: nextDailyDates,
+          dailyStreak: nextStreak,
+          pendingDiscovery,
+          activeHint: nextActiveHint,
+          statusBanner: null,
+        });
+
+        if (pendingDiscovery && pendingDiscovery !== prev.pendingDiscovery) {
+          checkAchievementsAndMissions();
+        }
+      };
+
+      return {
+        activeView: 'lab',
+        hasChosenDifficulty: false,
+        difficultyMode: 'simplified',
+        muted: false,
+
+        nodes: [],
+        edges: [],
+        charge: 0,
+        history: [],
+        selectedAtomZ: 1,
+        activeTool: 'place',
+        linkSourceNodeId: null,
+        cameraResetTrigger: 0,
+        lastMatchedMoleculeId: null,
+        currentFormula: '',
+        statusBanner: null,
+
+        unlockedAtoms: [1], // Départ : Hydrogène (H) uniquement !
+        discoveredMolecules: {},
+        claimedMissions: [],
+        unlockedAchievements: [],
+        naBalance: 30,
+        lastPassiveClaimAt: new Date().toISOString(),
+        lastFreeHintAt: null,
+        activeHint: null,
+        dailyStreak: 0,
+        completedDailyDates: [],
+
+        pendingDiscovery: null,
+        toasts: [],
+
+        setActiveView: (view) => {
+          soundEngine.playButtonClick();
+          set({ activeView: view, linkSourceNodeId: null });
+        },
+
+        chooseDifficulty: (mode) => {
+          soundEngine.playButtonClick();
+          set({ difficultyMode: mode, hasChosenDifficulty: true });
+        },
+
+        setDifficultyMode: (mode) => {
+          soundEngine.playButtonClick();
+          set({ difficultyMode: mode });
+          get().pushToast({
+            title: mode === 'strict' ? 'Mode Chimiste (Strict) activé' : 'Mode Découverte (Simplifié) activé',
+            tone: 'info',
+          });
+        },
+
+        toggleMute: () => {
+          const next = !get().muted;
+          soundEngine.setMuted(next);
+          set({ muted: next });
+          if (!next) soundEngine.playButtonClick();
+        },
+
+        dismissDiscovery: () => {
+          soundEngine.playButtonClick();
+          set({ pendingDiscovery: null });
+        },
+
+        dismissToast: (id) => {
+          set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+        },
+
+        pushToast: (toast) => {
+          const id = genId('toast');
+          set((s) => ({ toasts: [...s.toasts.slice(-3), { ...toast, id }] }));
+          if (typeof window !== 'undefined') {
+            window.setTimeout(() => {
+              set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+            }, 4600);
+          }
+        },
+
+        setSelectedAtomZ: (z) => {
+          soundEngine.playButtonClick();
+          set({ selectedAtomZ: z, activeTool: 'place', linkSourceNodeId: null });
+        },
+
+        setActiveTool: (tool) => {
+          soundEngine.playButtonClick();
+          set({ activeTool: tool, linkSourceNodeId: null });
+        },
+
+        setLinkSourceNodeId: (id) => {
+          set({ linkSourceNodeId: id });
+        },
+
+        triggerCameraRecenter: () => {
+          soundEngine.playButtonClick();
+          set((s) => ({ cameraResetTrigger: s.cameraResetTrigger + 1 }));
+        },
+
+        addAtomAtPosition: (z, position, snapToNodeId = null) => {
+          const state = get();
+          if (!state.unlockedAtoms.includes(z)) return false;
+          const atom = ATOM_BY_Z.get(z);
+          if (!atom) return false;
+
+          if (atom.is_noble_gas && snapToNodeId) {
+            soundEngine.playSoftReject();
+            set({
+              statusBanner: `${atom.name_fr} (${atom.symbol}) est un gaz noble inerte : il ne forme pas de liaison !`,
+            });
+            return false;
+          }
+
+          // Check target valence if snapping to an existing node
+          if (snapToNodeId) {
+            const targetOk = canAcceptMoreBonds(
+              snapToNodeId,
+              state.nodes,
+              state.edges,
+              state.difficultyMode,
+              state.charge
+            );
+            if (!targetOk) {
+              const targetNode = state.nodes.find((n) => n.id === snapToNodeId);
+              soundEngine.playSoftReject();
+              set({
+                statusBanner: `Valence maximale atteinte sur ${targetNode?.symbol ?? '?'} (Mode Chimiste Strict).`,
+              });
+              return false;
+            }
+          }
+
+          const newNode: GraphNode = {
+            id: genId('atom'),
+            atomicNumber: z,
+            symbol: atom.symbol,
+            position,
+          };
+
+          const nextNodes = [...state.nodes, newNode];
+          const nextEdges = snapToNodeId
+            ? [
+                ...state.edges,
+                {
+                  id: genId('edge'),
+                  source: snapToNodeId,
+                  target: newNode.id,
+                  order: 1 as const,
+                },
+              ]
+            : state.edges;
+
+          if (snapToNodeId) soundEngine.playBondSnap();
+          else soundEngine.playAtomPop();
+
+          applyGraphUpdate(nextNodes, nextEdges, state.charge, true, true);
+          return true;
+        },
+
+        bondNodes: (sourceId, targetId) => {
+          const state = get();
+          if (sourceId === targetId) return false;
+          const alreadyExists = state.edges.some(
+            (e) =>
+              (e.source === sourceId && e.target === targetId) ||
+              (e.source === targetId && e.target === sourceId)
+          );
+          if (alreadyExists) {
+            set({ linkSourceNodeId: null, statusBanner: 'Ces deux atomes sont déjà liés !' });
+            return false;
+          }
+
+          const okA = canAcceptMoreBonds(
+            sourceId,
+            state.nodes,
+            state.edges,
+            state.difficultyMode,
+            state.charge
+          );
+          const okB = canAcceptMoreBonds(
+            targetId,
+            state.nodes,
+            state.edges,
+            state.difficultyMode,
+            state.charge
+          );
+
+          if (!okA || !okB) {
+            const blockedNode = state.nodes.find((n) => n.id === (!okA ? sourceId : targetId));
+            soundEngine.playSoftReject();
+            set({
+              linkSourceNodeId: null,
+              statusBanner: `Valence maximale atteinte sur ${blockedNode?.symbol ?? '?'} (Mode Chimiste Strict).`,
+            });
+            return false;
+          }
+
+          soundEngine.playBondSnap();
+          const nextEdges: GraphEdge[] = [
+            ...state.edges,
+            { id: genId('edge'), source: sourceId, target: targetId, order: 1 },
+          ];
+          set({ linkSourceNodeId: null });
+          applyGraphUpdate(state.nodes, nextEdges, state.charge, true, true);
+          return true;
+        },
+
+        beginAtomMove: () => {
+          const prev = get();
+          set({
+            history: [
+              ...prev.history.slice(-24),
+              { nodes: prev.nodes, edges: prev.edges, charge: prev.charge },
+            ],
+          });
+        },
+
+        moveAtomPosition: (nodeId, position) => {
+          set((s) => ({
+            nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, position } : n)),
+          }));
+        },
+
+        finishAtomMove: (nodeId, snapToNodeId = null) => {
+          const state = get();
+          if (!snapToNodeId || snapToNodeId === nodeId) {
+            return false;
+          }
+          const alreadyExists = state.edges.some(
+            (e) =>
+              (e.source === nodeId && e.target === snapToNodeId) ||
+              (e.source === snapToNodeId && e.target === nodeId)
+          );
+          if (alreadyExists) return false;
+
+          const okA = canAcceptMoreBonds(
+            nodeId,
+            state.nodes,
+            state.edges,
+            state.difficultyMode,
+            state.charge
+          );
+          const okB = canAcceptMoreBonds(
+            snapToNodeId,
+            state.nodes,
+            state.edges,
+            state.difficultyMode,
+            state.charge
+          );
+          if (!okA || !okB) {
+            const blockedNode = state.nodes.find((n) => n.id === (!okA ? nodeId : snapToNodeId));
+            soundEngine.playSoftReject();
+            set({
+              statusBanner: `Valence maximale atteinte sur ${blockedNode?.symbol ?? '?'} (Mode Chimiste Strict).`,
+            });
+            return false;
+          }
+
+          soundEngine.playBondSnap();
+          const nextEdges: GraphEdge[] = [
+            ...state.edges,
+            { id: genId('edge'), source: nodeId, target: snapToNodeId, order: 1 },
+          ];
+          // History snapshot was already pushed in beginAtomMove()
+          applyGraphUpdate(state.nodes, nextEdges, state.charge, false, true);
+          return true;
+        },
+
+        removeAtom: (nodeId) => {
+          const state = get();
+          const nextNodes = state.nodes.filter((n) => n.id !== nodeId);
+          const nextEdges = state.edges.filter((e) => e.source !== nodeId && e.target !== nodeId);
+          soundEngine.playTrash();
+          set({ linkSourceNodeId: null });
+          applyGraphUpdate(nextNodes, nextEdges, nextNodes.length === 0 ? 0 : state.charge, true, true);
+        },
+
+        removeEdge: (edgeId) => {
+          const state = get();
+          const nextEdges = state.edges.filter((e) => e.id !== edgeId);
+          soundEngine.playTrash();
+          applyGraphUpdate(state.nodes, nextEdges, state.charge, true, true);
+        },
+
+        setCharge: (delta) => {
+          const state = get();
+          const currentPeriod = computeCurrentPeriod(new Set(state.unlockedAtoms));
+          if (currentPeriod < 3) {
+            soundEngine.playSoftReject();
+            get().pushToast({
+              title: 'Système d’ions verrouillé',
+              body: 'Débloquez le Badge Néon (fin de Période 2) pour créer des cations et anions !',
+              tone: 'warning',
+            });
+            return;
+          }
+          const nextCharge = Math.max(-4, Math.min(4, state.charge + delta));
+          if (nextCharge === state.charge) return;
+          soundEngine.playButtonClick();
+          applyGraphUpdate(state.nodes, state.edges, nextCharge, true, true);
+        },
+
+        resetCharge: () => {
+          const state = get();
+          if (state.charge === 0) return;
+          soundEngine.playButtonClick();
+          applyGraphUpdate(state.nodes, state.edges, 0, true, true);
+        },
+
+        fillHydrogens: () => {
+          const state = get();
+          if (state.nodes.length === 0) return 0;
+          const res = saturateWithHydrogens(
+            state.nodes,
+            state.edges,
+            state.charge,
+            () => genId('h'),
+            MOLECULES
+          );
+          if (res.addedCount === 0) {
+            set({ statusBanner: 'Toutes les valences usuelles sont déjà saturées.' });
+            return 0;
+          }
+          soundEngine.playBondSnap();
+          applyGraphUpdate(res.nodes, res.edges, state.charge, true, true);
+          if (res.hasMoreHydrogenation && !get().pendingDiscovery) {
+            set({
+              statusBanner: `+${res.addedCount} H ajoutés — cliquez encore sur « Compléter les H » pour hydrogéner davantage.`,
+            });
+          }
+          return res.addedCount;
+        },
+
+        undo: () => {
+          const state = get();
+          if (state.history.length === 0) return;
+          const prevSnap = state.history[state.history.length - 1];
+          soundEngine.playButtonClick();
+          const { formula, matched } = evaluateWorkbenchMatch(
+            prevSnap.nodes,
+            prevSnap.edges,
+            prevSnap.charge
+          );
+          set({
+            nodes: prevSnap.nodes,
+            edges: prevSnap.edges,
+            charge: prevSnap.charge,
+            history: state.history.slice(0, -1),
+            linkSourceNodeId: null,
+            currentFormula: formula,
+            lastMatchedMoleculeId: matched?.id ?? null,
+            statusBanner: null,
+          });
+        },
+
+        clearWorkbench: () => {
+          const state = get();
+          if (state.nodes.length === 0 && state.charge === 0) return;
+          soundEngine.playTrash();
+          set({
+            history: [
+              ...state.history.slice(-24),
+              { nodes: state.nodes, edges: state.edges, charge: state.charge },
+            ],
+            nodes: [],
+            edges: [],
+            charge: 0,
+            linkSourceNodeId: null,
+            currentFormula: '',
+            lastMatchedMoleculeId: null,
+            statusBanner: null,
+          });
+        },
+
+        loadMoleculeInLab: (moleculeId) => {
+          const mol = MOLECULE_BY_ID.get(moleculeId);
+          if (!mol) return;
+          const { nodes, edges } = parseRawMoleculeGraph(mol.graph_json, mol.charge);
+          const seeded: GraphNode[] = nodes.map((n) => ({
+            ...n,
+            position: [0, 0, 0],
+          }));
+          const solved = solveMoleculeGeometry3D(seeded, edges, mol.charge, 110);
+          soundEngine.playAtomPop();
+          set({
+            activeView: 'lab',
+            nodes: solved,
+            edges,
+            charge: mol.charge,
+            currentFormula: mol.formula,
+            lastMatchedMoleculeId: mol.id,
+            linkSourceNodeId: null,
+            statusBanner: null,
+          });
+        },
+
+        claimMission: (missionId) => {
+          const state = get();
+          if (state.claimedMissions.includes(missionId)) return false;
+          const mission = MISSIONS.find((m) => m.id === missionId);
+          if (!mission) return false;
+
+          const unlockedSet = new Set(state.unlockedAtoms);
+          const currentPeriod = computeCurrentPeriod(unlockedSet);
+          if (mission.required_period > currentPeriod) return false;
+
+          const progress = evaluateMissionProgress(
+            mission,
+            {
+              unlockedAtoms: unlockedSet,
+              discoveredMolecules: new Set(Object.keys(state.discoveredMolecules)),
+              currentPeriod,
+              dailyCompletionsCount: state.completedDailyDates.length,
+            },
+            MOLECULES
+          );
+          if (!progress.isComplete) return false;
+
+          const nextUnlocked =
+            mission.reward_atomic_number !== null &&
+            !state.unlockedAtoms.includes(mission.reward_atomic_number)
+              ? [...state.unlockedAtoms, mission.reward_atomic_number].sort((a, b) => a - b)
+              : state.unlockedAtoms;
+
+          const nextClaimed = [...state.claimedMissions, missionId];
+          const unlockedAtomObj =
+            mission.reward_atomic_number !== null
+              ? ATOM_BY_Z.get(mission.reward_atomic_number)
+              : undefined;
+
+          if (mission.is_period_gate) {
+            soundEngine.playNobleBadge();
+          } else {
+            soundEngine.playMissionComplete();
+          }
+
+          set({
+            unlockedAtoms: nextUnlocked,
+            claimedMissions: nextClaimed,
+            naBalance: state.naBalance + mission.reward_na,
+          });
+
+          if (mission.is_period_gate && unlockedAtomObj) {
+            const unlockedPeriod = Object.entries(NOBLE_GAS_BY_PERIOD).find(
+              ([, z]) => z === unlockedAtomObj.atomic_number
+            );
+            const nextPeriodNum = unlockedPeriod ? Math.min(7, Number(unlockedPeriod[0]) + 1) : 7;
+            get().pushToast({
+              title: `Badge ${unlockedAtomObj.name_fr} obtenu !`,
+              body:
+                unlockedAtomObj.atomic_number === 118
+                  ? `Félicitations ! Tableau 118/118 complété (+${mission.reward_na} Nₐ) !`
+                  : `Période ${nextPeriodNum} déverrouillée (+${mission.reward_na} Nₐ)${nextPeriodNum === 3 ? ' • Ions & Défi du jour ouverts !' : ''}`,
+              tone: 'noble',
+            });
+          } else if (unlockedAtomObj) {
+            get().pushToast({
+              title: `Élément débloqué : ${unlockedAtomObj.symbol} (${unlockedAtomObj.name_fr})`,
+              body: `+${mission.reward_na} Nₐ`,
+              tone: 'success',
+            });
+          }
+
+          checkAchievementsAndMissions();
+          return true;
+        },
+
+        claimPassiveNa: () => {
+          const state = get();
+          const available = calculatePassiveNaAvailable(state.lastPassiveClaimAt);
+          if (available <= 0) return 0;
+          soundEngine.playMissionComplete();
+          set({
+            naBalance: state.naBalance + available,
+            lastPassiveClaimAt: new Date().toISOString(),
+          });
+          get().pushToast({
+            title: `+${available} Nₐ récoltés !`,
+            body: 'Recharge passive du laboratoire.',
+            tone: 'success',
+          });
+          return available;
+        },
+
+        ensureHintTarget: (forceNew = false) => {
+          const state = get();
+          const unlockedSet = new Set(state.unlockedAtoms);
+          const discoveredSet = new Set(Object.keys(state.discoveredMolecules));
+          const currentPeriod = computeCurrentPeriod(unlockedSet);
+
+          if (
+            !forceNew &&
+            state.activeHint &&
+            !discoveredSet.has(state.activeHint.targetMoleculeId)
+          ) {
+            return;
+          }
+
+          const picked = pickHintTargetMolecule(
+            unlockedSet,
+            discoveredSet,
+            currentPeriod,
+            forceNew ? state.activeHint?.targetMoleculeId : undefined,
+            MOLECULES
+          );
+
+          set({
+            activeHint: picked ? { targetMoleculeId: picked.id, unlockedLevel: 0 } : null,
+          });
+        },
+
+        unlockNextHintTier: (useFree) => {
+          const state = get();
+          if (!state.activeHint) return false;
+          if (state.activeHint.unlockedLevel >= 3) return false;
+
+          const nextLevel = (state.activeHint.unlockedLevel + 1) as 1 | 2 | 3;
+
+          if (useFree) {
+            if (getFreeHintRemainingMs(state.lastFreeHintAt) > 0) return false;
+            soundEngine.playButtonClick();
+            set({
+              activeHint: { ...state.activeHint, unlockedLevel: nextLevel },
+              lastFreeHintAt: new Date().toISOString(),
+            });
+            return true;
+          }
+
+          const cost = HINT_COSTS[nextLevel];
+          if (state.naBalance < cost) {
+            soundEngine.playSoftReject();
+            return false;
+          }
+
+          soundEngine.playButtonClick();
+          set({
+            naBalance: state.naBalance - cost,
+            activeHint: { ...state.activeHint, unlockedLevel: nextLevel },
+          });
+          return true;
+        },
+
+        resetAllProgress: () => {
+          soundEngine.playTrash();
+          set({
+            nodes: [],
+            edges: [],
+            charge: 0,
+            history: [],
+            selectedAtomZ: 1,
+            activeTool: 'place',
+            linkSourceNodeId: null,
+            lastMatchedMoleculeId: null,
+            currentFormula: '',
+            statusBanner: null,
+            unlockedAtoms: [1],
+            discoveredMolecules: {},
+            claimedMissions: [],
+            unlockedAchievements: [],
+            naBalance: 30,
+            lastPassiveClaimAt: new Date().toISOString(),
+            lastFreeHintAt: null,
+            activeHint: null,
+            dailyStreak: 0,
+            completedDailyDates: [],
+            pendingDiscovery: null,
+            hasChosenDifficulty: false,
+          });
+        },
+      };
+    },
+    {
+      name: 'labo-118-save-v1',
+      storage: createJSONStorage(() => safeStorage),
+      partialize: (state) => ({
+        hasChosenDifficulty: state.hasChosenDifficulty,
+        difficultyMode: state.difficultyMode,
+        muted: state.muted,
+        unlockedAtoms: state.unlockedAtoms,
+        discoveredMolecules: state.discoveredMolecules,
+        claimedMissions: state.claimedMissions,
+        unlockedAchievements: state.unlockedAchievements,
+        naBalance: state.naBalance,
+        lastPassiveClaimAt: state.lastPassiveClaimAt,
+        lastFreeHintAt: state.lastFreeHintAt,
+        dailyStreak: state.dailyStreak,
+        completedDailyDates: state.completedDailyDates,
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          soundEngine.setMuted(state.muted);
+        }
+      },
+    }
+  )
+);

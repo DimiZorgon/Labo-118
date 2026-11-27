@@ -1,0 +1,271 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Sparkles, X } from 'lucide-react';
+import { MISSIONS } from './data/missions';
+import { MOLECULES, MOLECULE_BY_ID } from './data/molecules';
+import { computeCurrentPeriod, evaluateMissionProgress } from './engine/progression';
+import { isConnectedGraph } from './engine/chemistry';
+import { t } from './i18n';
+import { useGameStore } from './store/useGameStore';
+import { FormattedFormula } from './utils/formatFormula';
+import { AtomDock } from './components/lab3d/AtomDock';
+import { HintPopover } from './components/lab3d/HintPopover';
+import { LabCanvas } from './components/lab3d/LabCanvas';
+import { LabToolbar } from './components/lab3d/LabToolbar';
+import { DailyMoleculeModal } from './components/modals/DailyMoleculeModal';
+import { DiscoveryModal } from './components/modals/DiscoveryModal';
+import { OnboardingModal } from './components/modals/OnboardingModal';
+import { SettingsModal } from './components/modals/SettingsModal';
+import { CodexView } from './components/views/CodexView';
+import { MissionsView } from './components/views/MissionsView';
+import { PeriodicTableView } from './components/views/PeriodicTableView';
+import { TopBar } from './components/views/TopBar';
+
+const VIEW_TITLES = {
+  lab: 'Laboratoire 3D | Labo 118 — Alchimie Périodique',
+  periodic: 'Tableau Périodique 118 | Labo 118',
+  codex: 'Codex des Molécules | Labo 118',
+  missions: 'Missions & Badges | Labo 118',
+} as const;
+
+export function App() {
+  const activeView = useGameStore((s) => s.activeView);
+  const setActiveView = useGameStore((s) => s.setActiveView);
+  const nodes = useGameStore((s) => s.nodes);
+  const edges = useGameStore((s) => s.edges);
+  const charge = useGameStore((s) => s.charge);
+  const activeTool = useGameStore((s) => s.activeTool);
+  const linkSourceNodeId = useGameStore((s) => s.linkSourceNodeId);
+  const currentFormula = useGameStore((s) => s.currentFormula);
+  const lastMatchedMoleculeId = useGameStore((s) => s.lastMatchedMoleculeId);
+  const statusBanner = useGameStore((s) => s.statusBanner);
+  const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
+  const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
+  const claimedMissions = useGameStore((s) => s.claimedMissions);
+  const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const difficultyMode = useGameStore((s) => s.difficultyMode);
+  const toasts = useGameStore((s) => s.toasts);
+  const dismissToast = useGameStore((s) => s.dismissToast);
+
+  const [draggingAtomZ, setDraggingAtomZ] = useState<number | null>(null);
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [dailyOpen, setDailyOpen] = useState(false);
+
+  // Mise à jour dynamique du <title> SPA (WCAG 2.4.2)
+  useEffect(() => {
+    document.title = VIEW_TITLES[activeView];
+  }, [activeView]);
+
+  const matchedMolecule = lastMatchedMoleculeId
+    ? MOLECULE_BY_ID.get(lastMatchedMoleculeId) ?? null
+    : null;
+
+  const firstClaimableMission = useMemo(() => {
+    const unlockedSet = new Set(unlockedAtoms);
+    const discSet = new Set(Object.keys(discoveredMolecules));
+    const currentPeriod = computeCurrentPeriod(unlockedSet);
+    const snap = {
+      unlockedAtoms: unlockedSet,
+      discoveredMolecules: discSet,
+      currentPeriod,
+      dailyCompletionsCount: completedDailyDates.length,
+    };
+    return (
+      MISSIONS.find(
+        (m) =>
+          !claimedMissions.includes(m.id) &&
+          m.required_period <= currentPeriod &&
+          evaluateMissionProgress(m, snap, MOLECULES).isComplete
+      ) ?? null
+    );
+  }, [unlockedAtoms, discoveredMolecules, claimedMissions, completedDailyDates]);
+
+  const linkSourceSymbol = useMemo(
+    () => nodes.find((n) => n.id === linkSourceNodeId)?.symbol ?? '',
+    [nodes, linkSourceNodeId]
+  );
+
+  const labBannerText = useMemo(() => {
+    if (statusBanner) return statusBanner;
+    if (activeTool === 'move') return t('lab.status.moveHint');
+    if (activeTool === 'link') {
+      return linkSourceNodeId
+        ? t('lab.status.linkSelectSecond', { symbol: linkSourceSymbol })
+        : t('lab.status.linkSelectFirst');
+    }
+    if (activeTool === 'erase') return t('lab.status.eraseHint');
+    if (nodes.length === 0) {
+      return Object.keys(discoveredMolecules).length === 0
+        ? t('lab.status.startHint')
+        : t('lab.status.empty');
+    }
+    return null;
+  }, [statusBanner, activeTool, linkSourceNodeId, linkSourceSymbol, nodes.length, discoveredMolecules]);
+
+  return (
+    <div className="notebook-paper flex h-dvh flex-col overflow-hidden text-zinc-900">
+      <a
+        href="#main-content"
+        className="visually-hidden fixed top-2 left-2 z-50 rounded-lg border-2 border-zinc-900 bg-amber-300 px-3 py-1.5 text-xs font-bold shadow-[2px_2px_0px_#18181b]"
+      >
+        Aller au contenu principal
+      </a>
+
+      <TopBar
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenDaily={() => setDailyOpen(true)}
+      />
+
+      <main
+        id="main-content"
+        className={`relative flex-1 ${
+          activeView === 'lab' ? 'flex flex-col overflow-hidden lg:flex-row' : 'overflow-y-auto'
+        }`}
+      >
+        {activeView === 'lab' ? (
+          <div className="flex h-full w-full flex-col-reverse gap-2.5 p-2.5 lg:flex-row lg:p-3">
+            {/* Dock d'atomes débloqués */}
+            <AtomDock onDragAtomChange={setDraggingAtomZ} />
+
+            {/* Zone centrale 3D */}
+            <section
+              aria-label="Paillasse moléculaire 3D"
+              className="neo-card relative flex-1 overflow-hidden bg-transparent"
+            >
+              <h1 className="visually-hidden">Laboratoire 3D — Labo 118</h1>
+
+              <LabCanvas draggingAtomZ={draggingAtomZ} />
+
+              {/* HUD Supérieur : Formule en direct, molécule reconnue & mode */}
+              <div className="pointer-events-none absolute top-3 right-3 left-3 flex flex-wrap items-start justify-between gap-2">
+                <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                  {currentFormula && (
+                    <div className="neo-card-sm flex items-center gap-2 bg-white/95 px-3 py-1.5">
+                      <FormattedFormula
+                        formula={currentFormula}
+                        charge={charge}
+                        className="text-base font-extrabold text-zinc-900"
+                      />
+                      {charge !== 0 && (
+                        <span
+                          className={`rounded border border-zinc-900 px-1.5 py-0.5 text-[10px] font-bold ${
+                            charge > 0 ? 'bg-rose-200 text-rose-950' : 'bg-sky-200 text-sky-950'
+                          }`}
+                        >
+                          {charge > 0 ? 'Cation' : 'Anion'}
+                        </span>
+                      )}
+                      {matchedMolecule ? (
+                        <span className="rounded-md border border-zinc-900 bg-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-950">
+                          {matchedMolecule.name_fr}
+                        </span>
+                      ) : nodes.length > 1 && !isConnectedGraph(nodes, edges) ? (
+                        <span className="rounded-md border border-zinc-900 bg-amber-200 px-2 py-0.5 text-xs font-bold text-zinc-900">
+                          Fragments séparés — utilisez Déplacer ou Lier
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold text-zinc-500">
+                          Assemblage libre
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {labBannerText && (
+                    <div
+                      role={statusBanner ? 'status' : undefined}
+                      className={`neo-card-sm px-3 py-1.5 text-xs font-bold ${
+                        statusBanner
+                          ? 'bg-amber-200 text-zinc-900'
+                          : 'bg-white/90 text-zinc-700'
+                      }`}
+                    >
+                      {labBannerText}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+                  <span className="rounded-lg border-2 border-zinc-900 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-zinc-700 shadow-[2px_2px_0px_#18181b]">
+                    {difficultyMode === 'strict' ? 'Mode Strict' : 'Mode Simplifié'}
+                  </span>
+
+                  {firstClaimableMission && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveView('missions')}
+                      className="neo-btn bg-emerald-300 px-2.5 py-1 text-xs"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Mission prête : {firstClaimableMission.title_fr}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* HUD Inférieur : Barre d'outils rapide */}
+              <div className="pointer-events-none absolute right-2 bottom-3 left-2 flex justify-center">
+                <LabToolbar onOpenHints={() => setHintsOpen(true)} />
+              </div>
+
+              {/* Aide discrète raccourcis desktop */}
+              <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 xl:block">
+                1–4 : outils · H : +H · R : recentrer · Ctrl+Z : annuler
+              </p>
+            </section>
+          </div>
+        ) : activeView === 'periodic' ? (
+          <PeriodicTableView />
+        ) : activeView === 'codex' ? (
+          <CodexView />
+        ) : (
+          <MissionsView />
+        )}
+      </main>
+
+      {/* Modales natives <dialog> */}
+      <OnboardingModal />
+      <DiscoveryModal />
+      <HintPopover open={hintsOpen} onClose={() => setHintsOpen(false)} />
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <DailyMoleculeModal open={dailyOpen} onClose={() => setDailyOpen(false)} />
+
+      {/* Pile de notifications discrètes (aria-live polite) */}
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        className="pointer-events-none fixed right-3 bottom-3 z-40 flex max-w-xs flex-col gap-2"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className={`pointer-events-auto neo-card-sm flex items-start justify-between gap-2 px-3.5 py-2.5 text-xs ${
+              toast.tone === 'noble'
+                ? 'bg-violet-200 text-zinc-900'
+                : toast.tone === 'success'
+                  ? 'bg-emerald-200 text-zinc-900'
+                  : toast.tone === 'warning'
+                    ? 'bg-amber-200 text-zinc-900'
+                    : 'bg-white text-zinc-900'
+            }`}
+          >
+            <div>
+              <p className="font-display font-bold">{toast.title}</p>
+              {toast.body && <p className="mt-0.5 font-medium text-zinc-800">{toast.body}</p>}
+            </div>
+            <button
+              type="button"
+              aria-label="Fermer la notification"
+              onClick={() => dismissToast(toast.id)}
+              className="rounded p-0.5 hover:bg-black/10"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default App;

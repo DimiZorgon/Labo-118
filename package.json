@@ -1,0 +1,37 @@
+{
+  "name": "labo-118",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Labo 118 — Alchimie Périodique : jeu éducatif 3D de découverte moléculaire et collection des 118 éléments",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "import:molecules": "tsx scripts/import-molecules.ts"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "lucide-react": "1.82.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.19.4",
+    "typescript": "~5.8.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

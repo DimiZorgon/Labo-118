@@ -1,0 +1,287 @@
+@import "tailwindcss";
+
+:root {
+  --paper-bg: #faf7f0;
+  --paper-card: #ffffff;
+  --paper-tint: #f3ede0;
+  --ink: #18181b;
+  --ink-muted: #52525b;
+  --accent-blue: #2563eb;
+  --accent-amber: #f59e0b;
+  --accent-emerald: #10b981;
+  --accent-rose: #e11d48;
+  --accent-violet: #7c3aed;
+  --neo-shadow: 3px 3px 0px #18181b;
+  --neo-shadow-sm: 2px 2px 0px #18181b;
+  --neo-shadow-lg: 5px 5px 0px #18181b;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--paper-bg);
+    color: var(--ink);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+/* ============================================================================
+   Component primitives in @layer components so Tailwind v4 @layer utilities
+   (bg-*, text-*, max-w-*, p-*) cleanly override defaults without cascade conflicts.
+   ============================================================================ */
+@layer components {
+  /* Fond papier cahier de sciences / feuille de labo */
+  .notebook-paper {
+    background-color: var(--paper-bg);
+    background-image:
+      radial-gradient(#cbd5e1 1.15px, transparent 1.15px),
+      linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+    background-size: 24px 24px, 96px 96px, 96px 96px;
+  }
+
+  /* Cartes & boutons néo-brutalisme doux / manga-scolaire */
+  .neo-card {
+    background-color: var(--paper-card);
+    border: 2px solid var(--ink);
+    box-shadow: var(--neo-shadow);
+    border-radius: 0.75rem;
+  }
+
+  .neo-card-sm {
+    background-color: var(--paper-card);
+    border: 2px solid var(--ink);
+    box-shadow: var(--neo-shadow-sm);
+    border-radius: 0.625rem;
+  }
+
+  .neo-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-inline-size: 2.375rem;
+    min-block-size: 2.375rem;
+    border: 2px solid var(--ink);
+    box-shadow: var(--neo-shadow);
+    border-radius: 0.625rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    background-color: #ffffff;
+    color: var(--ink);
+  }
+
+  @media (pointer: coarse) {
+    .neo-btn {
+      min-inline-size: 2.75rem;
+      min-block-size: 2.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .neo-btn {
+      transition: transform 110ms ease, box-shadow 110ms ease, background-color 120ms ease;
+    }
+  }
+
+  @media (hover: hover) {
+    .neo-btn:not([aria-disabled="true"]):not(:disabled):hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px var(--ink);
+    }
+  }
+
+  .neo-btn:not([aria-disabled="true"]):not(:disabled):active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px var(--ink);
+  }
+
+  /* Native <dialog> modal styles (modern-web-guidance: dialog) */
+  dialog.neo-dialog {
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-radius: 1rem;
+    box-shadow: var(--neo-shadow-lg);
+    background-color: var(--paper-bg);
+    color: var(--ink);
+    width: min(92vw, 100%);
+    max-width: 40rem;
+    max-height: 90dvh;
+    margin: auto;
+    overflow: hidden;
+  }
+
+  dialog.neo-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dialog.neo-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.neo-dialog::backdrop {
+    background: rgba(24, 24, 27, 0.48);
+    backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  /* Native <details>/<summary> Isomer Accordion (modern-web-guidance: accordion) */
+  details.neo-accordion {
+    background-color: var(--paper-card);
+    border: 2px solid var(--ink);
+    box-shadow: var(--neo-shadow);
+    border-radius: 0.75rem;
+    overflow: hidden;
+  }
+
+  details.neo-accordion > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    font-weight: 700;
+    background-color: #fef9c3;
+    border-bottom: 2px solid transparent;
+  }
+
+  details.neo-accordion[open] > summary {
+    border-bottom-color: var(--ink);
+  }
+
+  details.neo-accordion > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  details.neo-accordion > summary::before {
+    content: "";
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+    flex-shrink: 0;
+    background-color: currentColor;
+    forced-color-adjust: none;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat center / contain;
+    rotate: -90deg;
+  }
+
+  details.neo-accordion[open] > summary::before {
+    rotate: 0deg;
+  }
+
+  details.neo-accordion::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+  }
+
+  details.neo-accordion:not([open])::details-content {
+    block-size: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    details.neo-accordion > summary::before {
+      transition: rotate 0.2s ease;
+    }
+    details.neo-accordion::details-content {
+      transition: block-size 0.26s ease-in-out, content-visibility 0.26s ease-in-out;
+      transition-behavior: allow-discrete;
+    }
+  }
+
+  /* Séparateur de toolbar accessible (y compris en mode forced-colors) */
+  [role="toolbar"] [role="separator"] {
+    display: block;
+    border-inline-start: 2px solid #cbd5e1;
+    block-size: 1.5rem;
+    align-self: center;
+    margin-inline: 0.2rem;
+  }
+
+  [role="toolbar"][aria-orientation="vertical"] [role="separator"] {
+    border-inline-start: none;
+    border-block-start: 2px solid #cbd5e1;
+    inline-size: 1.5rem;
+    block-size: 0;
+    margin-block: 0.2rem;
+    margin-inline: auto;
+  }
+
+  /* Trait décoratif crayon / cahier */
+  .pencil-divider {
+    border: 0;
+    height: 2px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      #18181b 0px,
+      #18181b 6px,
+      transparent 6px,
+      transparent 11px
+    );
+    opacity: 0.35;
+  }
+}
+
+/* ============================================================================
+   Unlayered ARIA state & accessibility rules (intentionally beat utility bg/color)
+   ============================================================================ */
+.neo-btn[aria-pressed="true"] {
+  background-color: #18181b;
+  color: #faf7f0;
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #52525b;
+}
+
+.neo-btn[aria-disabled="true"],
+.neo-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: 1px 1px 0px var(--ink);
+}
+
+/* Indicateurs focus haute visibilité (WCAG 2.4.7 / 1.4.11) */
+:where(a:any-link, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+/* Accessibilité : texte caché visuellement, conservé dans l'arbre d'accessibilité */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@media (forced-colors: active) {
+  .neo-btn[aria-pressed="true"] {
+    background-color: Highlight;
+    color: HighlightText;
+    border-color: ButtonText;
+  }
+}

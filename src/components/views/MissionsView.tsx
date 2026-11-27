@@ -1,0 +1,367 @@
+import { useMemo, useState } from 'react';
+import { Award, CheckCircle2, Crown, Lock, Sparkles, Trophy } from 'lucide-react';
+import { ATOM_BY_Z, NOBLE_GAS_BY_PERIOD } from '../../data/atoms';
+import { ACHIEVEMENTS } from '../../data/achievements';
+import { MISSIONS } from '../../data/missions';
+import { MOLECULES } from '../../data/molecules';
+import { computeCurrentPeriod, evaluateMissionProgress } from '../../engine/progression';
+import { t } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
+import { getContrastTextColor } from '../../utils/colorContrast';
+import { NeoButton } from '../ui/NeoButton';
+
+export function MissionsView() {
+  const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
+  const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
+  const claimedMissions = useGameStore((s) => s.claimedMissions);
+  const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
+  const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const claimMission = useGameStore((s) => s.claimMission);
+
+  const [showClaimed, setShowClaimed] = useState(false);
+
+  const unlockedSet = useMemo(() => new Set(unlockedAtoms), [unlockedAtoms]);
+  const discoveredSet = useMemo(() => new Set(Object.keys(discoveredMolecules)), [discoveredMolecules]);
+  const currentPeriod = useMemo(() => computeCurrentPeriod(unlockedSet), [unlockedSet]);
+
+  const evaluatedMissions = useMemo(() => {
+    const snapshot = {
+      unlockedAtoms: unlockedSet,
+      discoveredMolecules: discoveredSet,
+      currentPeriod,
+      dailyCompletionsCount: completedDailyDates.length,
+    };
+
+    return MISSIONS.map((m) => {
+      const ev = evaluateMissionProgress(m, snapshot, MOLECULES);
+      const isClaimed = claimedMissions.includes(m.id);
+      const isPeriodUnlocked = m.required_period <= currentPeriod;
+      const isClaimable = isPeriodUnlocked && !isClaimed && ev.isComplete;
+      return { mission: m, ...ev, isClaimed, isPeriodUnlocked, isClaimable };
+    });
+  }, [unlockedSet, discoveredSet, currentPeriod, completedDailyDates, claimedMissions]);
+
+  // Active Noble Gas Period Gate prioritized on top
+  const activeGate = useMemo(
+    () =>
+      evaluatedMissions.find(
+        (item) => item.mission.is_period_gate && !item.isClaimed && item.isPeriodUnlocked
+      ) ?? null,
+    [evaluatedMissions]
+  );
+
+  // Active regular missions in unlocked periods, sorted: claimable first, then closest to completion
+  const activeRegularMissions = useMemo(() => {
+    return evaluatedMissions
+      .filter(
+        (item) =>
+          item.isPeriodUnlocked &&
+          !item.isClaimed &&
+          item.mission.id !== activeGate?.mission.id
+      )
+      .sort((a, b) => {
+        if (a.isClaimable !== b.isClaimable) return a.isClaimable ? -1 : 1;
+        const pctA = a.progress / Math.max(1, a.target);
+        const pctB = b.progress / Math.max(1, b.target);
+        if (pctA !== pctB) return pctB - pctA;
+        return a.mission.sort_order - b.mission.sort_order;
+      });
+  }, [evaluatedMissions, activeGate]);
+
+  const claimedList = useMemo(
+    () => evaluatedMissions.filter((item) => item.isClaimed),
+    [evaluatedMissions]
+  );
+
+  const nobleBadges = useMemo(
+    () => ACHIEVEMENTS.filter((a) => a.is_noble_badge),
+    []
+  );
+  const standardAchievements = useMemo(
+    () => ACHIEVEMENTS.filter((a) => !a.is_noble_badge),
+    []
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-zinc-900 sm:text-3xl">
+            {t('missions.title')}
+          </h1>
+          <p className="text-sm font-semibold text-zinc-700">
+            Période actuelle : <strong>Période {currentPeriod}</strong> · {claimedMissions.length}{' '}
+            / {MISSIONS.length} missions accomplies
+          </p>
+        </div>
+
+        <NeoButton size="sm" onClick={() => setShowClaimed((v) => !v)}>
+          {showClaimed
+            ? `Masquer les missions terminées (${claimedList.length})`
+            : `Voir les missions terminées (${claimedList.length})`}
+        </NeoButton>
+      </div>
+
+      {/* Mission de palier Gaz Noble mise en avant */}
+      {activeGate && (
+        <section aria-labelledby="active-gate-heading">
+          <div className="neo-card bg-gradient-to-r from-violet-100 via-amber-100 to-emerald-100 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-zinc-900 bg-violet-600 px-2.5 py-0.5 font-mono text-xs font-extrabold text-white">
+                  <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('missions.periodGateBadge', { period: activeGate.mission.required_period })}
+                </span>
+                <h2
+                  id="active-gate-heading"
+                  className="font-display text-xl font-bold text-zinc-900"
+                >
+                  {activeGate.mission.title_fr}
+                </h2>
+                <p className="max-w-2xl text-sm text-zinc-800">
+                  {activeGate.mission.description_fr}
+                </p>
+              </div>
+
+              <div className="flex flex-col items-end gap-2">
+                {activeGate.mission.reward_atomic_number && (
+                  <span className="rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-1 font-mono text-xs font-bold">
+                    {t('missions.unlocksAtom', {
+                      symbol: ATOM_BY_Z.get(activeGate.mission.reward_atomic_number)?.symbol ?? '',
+                      name: ATOM_BY_Z.get(activeGate.mission.reward_atomic_number)?.name_fr ?? '',
+                    })}
+                  </span>
+                )}
+                {activeGate.isClaimable ? (
+                  <NeoButton
+                    variant="emerald"
+                    onClick={() => claimMission(activeGate.mission.id)}
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    {t('missions.claim')} (+{activeGate.mission.reward_na} Nₐ)
+                  </NeoButton>
+                ) : (
+                  <span className="rounded-lg border-2 border-zinc-900 bg-white px-3 py-1.5 font-mono text-sm font-extrabold">
+                    {Math.min(activeGate.progress, activeGate.target)} / {activeGate.target}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 h-3.5 w-full overflow-hidden rounded-full border-2 border-zinc-900 bg-white">
+              <div
+                className="h-full bg-violet-500 transition-all"
+                style={{
+                  width: `${Math.min(100, (activeGate.progress / Math.max(1, activeGate.target)) * 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Missions actives de déblocage d'éléments */}
+      <section aria-labelledby="active-missions-heading" className="space-y-3">
+        <h2 id="active-missions-heading" className="font-display text-lg font-bold text-zinc-900">
+          Missions actives ({activeRegularMissions.length})
+        </h2>
+
+        {activeRegularMissions.length === 0 ? (
+          <div className="neo-card bg-emerald-50 p-5 text-sm font-bold text-emerald-950">
+            Toutes les missions de la période actuelle sont réclamées ! Validez le palier Gaz Noble
+            ci-dessus pour ouvrir la période suivante.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {activeRegularMissions.map((item) => {
+              const rewardAtom =
+                item.mission.reward_atomic_number !== null
+                  ? ATOM_BY_Z.get(item.mission.reward_atomic_number)
+                  : null;
+              const pct = Math.min(100, (item.progress / Math.max(1, item.target)) * 100);
+              return (
+                <article
+                  key={item.mission.id}
+                  className={`neo-card flex flex-col justify-between gap-3 p-4 ${
+                    item.isClaimable ? 'bg-emerald-50' : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded border border-zinc-900 bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                          P{item.mission.required_period}
+                        </span>
+                        {rewardAtom && (
+                          <span className="rounded border border-zinc-900 bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold">
+                            Débloque {rewardAtom.symbol} ({rewardAtom.name_fr})
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 font-display text-base font-bold text-zinc-900">
+                        {item.mission.title_fr}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-zinc-700">{item.mission.description_fr}</p>
+                    </div>
+
+                    {rewardAtom && (
+                      <div
+                        style={{ backgroundColor: rewardAtom.cpk_color }}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-zinc-900 font-display text-sm font-bold shadow-[2px_2px_0px_#18181b]"
+                      >
+                        <span className="rounded bg-white/85 px-1 text-zinc-900">
+                          {rewardAtom.symbol}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex-1">
+                      <div className="h-2.5 w-full overflow-hidden rounded-full border-2 border-zinc-900 bg-zinc-100">
+                        <div
+                          className={`h-full transition-all ${
+                            item.isClaimable ? 'bg-emerald-500' : 'bg-blue-500'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="mt-1 block font-mono text-[11px] font-bold text-zinc-600">
+                        {Math.min(item.progress, item.target)} / {item.target}
+                      </span>
+                    </div>
+
+                    {item.isClaimable ? (
+                      <NeoButton
+                        variant="emerald"
+                        size="sm"
+                        onClick={() => claimMission(item.mission.id)}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('missions.claim')} (+{item.mission.reward_na} Nₐ)
+                      </NeoButton>
+                    ) : (
+                      <span className="rounded-md border border-zinc-900 bg-amber-100 px-2 py-1 font-mono text-xs font-bold">
+                        +{item.mission.reward_na} Nₐ
+                      </span>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Missions déjà réclamées (repliable) */}
+      {showClaimed && claimedList.length > 0 && (
+        <section aria-labelledby="claimed-missions-heading" className="space-y-2">
+          <h2 id="claimed-missions-heading" className="font-display text-base font-bold text-zinc-700">
+            Missions accomplies ({claimedList.length})
+          </h2>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {claimedList.map((item) => {
+              const rewardAtom = item.mission.reward_atomic_number
+                ? ATOM_BY_Z.get(item.mission.reward_atomic_number)
+                : null;
+              return (
+                <div
+                  key={item.mission.id}
+                  className="flex items-center gap-2 rounded-xl border-2 border-zinc-900 bg-zinc-50 px-3 py-2 text-xs"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                  <span className="truncate font-bold text-zinc-800">{item.mission.title_fr}</span>
+                  {rewardAtom && (
+                    <span className="ml-auto shrink-0 rounded border border-zinc-900 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                      {rewardAtom.symbol}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <hr className="pencil-divider" />
+
+      {/* 7 Badges des Gaz Nobles */}
+      <section aria-labelledby="noble-badges-heading" className="space-y-3">
+        <h2 id="noble-badges-heading" className="font-display text-lg font-bold text-zinc-900">
+          {t('missions.nobleBadgesTitle')}
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {nobleBadges.map((badge, idx) => {
+            const period = idx + 1;
+            const z = NOBLE_GAS_BY_PERIOD[period];
+            const atom = ATOM_BY_Z.get(z)!;
+            const earned = unlockedSet.has(z) || unlockedAchievements.includes(badge.id);
+            return (
+              <div
+                key={badge.id}
+                className={`flex flex-col items-center rounded-xl border-2 border-zinc-900 p-3 text-center ${
+                  earned
+                    ? 'bg-gradient-to-b from-amber-100 to-violet-100 shadow-[3px_3px_0px_#18181b]'
+                    : 'bg-zinc-100 opacity-65'
+                }`}
+              >
+                <div
+                  style={{
+                    backgroundColor: earned ? atom.cpk_color : '#d4d4d8',
+                    color: earned ? getContrastTextColor(atom.cpk_color) : '#52525b',
+                  }}
+                  className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-zinc-900 font-display text-lg font-bold shadow-[2px_2px_0px_#18181b]"
+                >
+                  {earned ? atom.symbol : <Lock className="h-4 w-4 text-zinc-600" aria-hidden="true" />}
+                </div>
+                <span className="mt-2 font-display text-xs font-bold text-zinc-900">
+                  {atom.name_fr}
+                </span>
+                <span className="font-mono text-[10px] font-semibold text-zinc-600">
+                  Période {period}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Succès d'avancement */}
+      <section aria-labelledby="achievements-heading" className="space-y-3">
+        <h2 id="achievements-heading" className="font-display text-lg font-bold text-zinc-900">
+          Succès du laboratoire ({unlockedAchievements.length}/{ACHIEVEMENTS.length})
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {standardAchievements.map((ach) => {
+            const earned = unlockedAchievements.includes(ach.id);
+            return (
+              <div
+                key={ach.id}
+                className={`rounded-xl border-2 border-zinc-900 p-3.5 ${
+                  earned
+                    ? 'bg-amber-50 shadow-[3px_3px_0px_#18181b]'
+                    : 'bg-white/75 opacity-75'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  {earned ? (
+                    <Trophy className="h-5 w-5 text-amber-600" aria-hidden="true" />
+                  ) : (
+                    <Award className="h-5 w-5 text-zinc-400" aria-hidden="true" />
+                  )}
+                  <span className="rounded border border-zinc-900 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                    +{ach.reward_na} Nₐ
+                  </span>
+                </div>
+                <h3 className="mt-2 font-display text-sm font-bold text-zinc-900">
+                  {ach.title_fr}
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-600">{ach.description_fr}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useGameStore } from '../useGameStore';
+
+describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
+  beforeEach(() => {
+    useGameStore.getState().resetAllProgress();
+  });
+
+  it('starts strictly with Hydrogen (Z=1), discovers H2, unlocks He & Period 2, then O & H2O', () => {
+    const store = useGameStore.getState();
+    expect(store.unlockedAtoms).toEqual([1]);
+    expect(Object.keys(store.discoveredMolecules)).toEqual([]);
+
+    // Cannot place Oxygen before unlocking it
+    expect(store.addAtomAtPosition(8, [0, 0, 0])).toBe(false);
+
+    // Place 2 bonded H atoms -> discovers Dihydrogène (H2)!
+    expect(useGameStore.getState().addAtomAtPosition(1, [0, 0, 0])).toBe(true);
+    const firstHId = useGameStore.getState().nodes[0].id;
+    expect(useGameStore.getState().addAtomAtPosition(1, [1.2, 0, 0], firstHId)).toBe(true);
+
+    const afterH2 = useGameStore.getState();
+    expect(afterH2.discoveredMolecules['h2']).toBeDefined();
+    expect(afterH2.pendingDiscovery?.molecule.slug).toBe('h2');
+    expect(afterH2.unlockedAchievements).toContain('ach-first-breath');
+
+    // Claim Period 1 Noble Gas Gate (He) -> opens Period 2!
+    expect(useGameStore.getState().claimMission('gate-p1')).toBe(true);
+    expect(useGameStore.getState().unlockedAtoms).toContain(2);
+
+    // Claim Period 2 Oxygen unlock mission (immediately ready after H2)
+    expect(useGameStore.getState().claimMission('unlock-z8')).toBe(true);
+    expect(useGameStore.getState().unlockedAtoms).toContain(8);
+
+    // Clear workbench, place O and click "Compléter les H" -> discovers Water (H2O)!
+    useGameStore.getState().clearWorkbench();
+    expect(useGameStore.getState().nodes.length).toBe(0);
+    expect(useGameStore.getState().addAtomAtPosition(8, [0, 0, 0])).toBe(true);
+    const addedH = useGameStore.getState().fillHydrogens();
+    expect(addedH).toBe(2);
+    expect(useGameStore.getState().discoveredMolecules['h2o']).toBeDefined();
+    expect(useGameStore.getState().currentFormula).toBe('H2O');
+  });
+
+  it('enforces Strict vs Simplified valence dynamically and supports Undo + Ring linking', () => {
+    // Unlock H, O, C manually via store state for focused workbench test
+    useGameStore.setState({ unlockedAtoms: [1, 2, 6, 8], difficultyMode: 'strict' });
+
+    // Place O + 2 H (strict O max = 2)
+    useGameStore.getState().addAtomAtPosition(8, [0, 0, 0]);
+    const oId = useGameStore.getState().nodes[0].id;
+    expect(useGameStore.getState().addAtomAtPosition(1, [1, 0, 0], oId)).toBe(true);
+    expect(useGameStore.getState().addAtomAtPosition(1, [-1, 0, 0], oId)).toBe(true);
+    // 3rd H on neutral O MUST be rejected in Strict mode
+    expect(useGameStore.getState().addAtomAtPosition(1, [0, 1, 0], oId)).toBe(false);
+
+    // Switch to Simplified mode anytime -> 3rd bond tolerated
+    useGameStore.getState().setDifficultyMode('simplified');
+    expect(useGameStore.getState().addAtomAtPosition(1, [0, 1, 0], oId)).toBe(true);
+    expect(useGameStore.getState().nodes.length).toBe(4);
+
+    // Undo removes the 3rd H
+    useGameStore.getState().undo();
+    expect(useGameStore.getState().nodes.length).toBe(3);
+
+    // Build Cyclopropane (3-carbon ring) using bondNodes (Link tool) + Fill H
+    useGameStore.getState().clearWorkbench();
+    useGameStore.getState().addAtomAtPosition(6, [0, 0, 0]);
+    const c1 = useGameStore.getState().nodes[0].id;
+    useGameStore.getState().addAtomAtPosition(6, [1.5, 0, 0], c1);
+    const c2 = useGameStore.getState().nodes[1].id;
+    useGameStore.getState().addAtomAtPosition(6, [0.75, 1.3, 0], c2);
+    const c3 = useGameStore.getState().nodes[2].id;
+    // Close the ring C3 -- C1
+    expect(useGameStore.getState().bondNodes(c3, c1)).toBe(true);
+    expect(useGameStore.getState().fillHydrogens()).toBe(6);
+    expect(useGameStore.getState().discoveredMolecules['cyclopropane']).toBeDefined();
+  });
+
+  it('locks ionic charge before Period 3 and discovers OH- anion once Period 3 is reached', () => {
+    // In Period 1/2, charge control stays at 0
+    useGameStore.setState({ unlockedAtoms: [1, 2, 8] });
+    useGameStore.getState().setCharge(-1);
+    expect(useGameStore.getState().charge).toBe(0);
+
+    // Unlock Ne (Z=10) -> Period 3 active!
+    useGameStore.setState({ unlockedAtoms: [1, 2, 8, 10] });
+    useGameStore.getState().addAtomAtPosition(8, [0, 0, 0]);
+    const oId = useGameStore.getState().nodes[0].id;
+    useGameStore.getState().addAtomAtPosition(1, [1.2, 0, 0], oId);
+    useGameStore.getState().setCharge(-1);
+
+    expect(useGameStore.getState().charge).toBe(-1);
+    expect(useGameStore.getState().discoveredMolecules['oh-minus']).toBeDefined();
+    expect(useGameStore.getState().unlockedAchievements).toContain('ach-ion');
+  });
+
+  it('supports gradual lightbulb hints with free recharge and Nₐ deduction', () => {
+    useGameStore.getState().ensureHintTarget();
+    expect(useGameStore.getState().activeHint?.targetMoleculeId).toBe('h2');
+    expect(useGameStore.getState().activeHint?.unlockedLevel).toBe(0);
+
+    // Free hint unlocks level 1 without spending Nₐ
+    const initialNa = useGameStore.getState().naBalance;
+    expect(useGameStore.getState().unlockNextHintTier(true)).toBe(true);
+    expect(useGameStore.getState().activeHint?.unlockedLevel).toBe(1);
+    expect(useGameStore.getState().naBalance).toBe(initialNa);
+
+    // Second free hint immediately blocked by cooldown
+    expect(useGameStore.getState().unlockNextHintTier(true)).toBe(false);
+
+    // Buying level 2 costs 20 Nₐ
+    expect(useGameStore.getState().unlockNextHintTier(false)).toBe(true);
+    expect(useGameStore.getState().activeHint?.unlockedLevel).toBe(2);
+    expect(useGameStore.getState().naBalance).toBe(initialNa - 20);
+  });
+
+  it('supports moving atoms with undo snapshot and magnetic snap-bonding on drop', () => {
+    // Place two separate unbonded H atoms
+    expect(useGameStore.getState().addAtomAtPosition(1, [-2, 0, 0])).toBe(true);
+    expect(useGameStore.getState().addAtomAtPosition(1, [2, 0, 0])).toBe(true);
+    expect(useGameStore.getState().edges.length).toBe(0);
+
+    const [h1, h2] = useGameStore.getState().nodes;
+    useGameStore.getState().beginAtomMove();
+    useGameStore.getState().moveAtomPosition(h2.id, [-1, 0, 0]);
+    expect(useGameStore.getState().finishAtomMove(h2.id, h1.id)).toBe(true);
+
+    expect(useGameStore.getState().edges.length).toBe(1);
+    expect(useGameStore.getState().discoveredMolecules['h2']).toBeDefined();
+
+    // Single Undo restores pre-move state
+    useGameStore.getState().undo();
+    expect(useGameStore.getState().edges.length).toBe(0);
+  });
+
+  it('supports resetCharge and catalog-aware two-step Fill H (Benzene -> Cyclohexane)', () => {
+    useGameStore.setState({ unlockedAtoms: [1, 2, 6, 8, 10] });
+    useGameStore.getState().setCharge(-1);
+    expect(useGameStore.getState().charge).toBe(-1);
+    useGameStore.getState().resetCharge();
+    expect(useGameStore.getState().charge).toBe(0);
+
+    // Build a 6-carbon ring -> 1st Fill H yields Benzene, 2nd Fill H yields Cyclohexane
+    useGameStore.getState().addAtomAtPosition(6, [0, 0, 0]);
+    for (let i = 0; i < 5; i++) {
+      const prevId = useGameStore.getState().nodes[i].id;
+      useGameStore.getState().addAtomAtPosition(6, [i + 1, 0, 0], prevId);
+    }
+    const firstC = useGameStore.getState().nodes[0].id;
+    const lastC = useGameStore.getState().nodes[5].id;
+    expect(useGameStore.getState().bondNodes(lastC, firstC)).toBe(true);
+
+    expect(useGameStore.getState().fillHydrogens()).toBe(6);
+    expect(useGameStore.getState().discoveredMolecules['benzene']).toBeDefined();
+
+    expect(useGameStore.getState().fillHydrogens()).toBe(6);
+    expect(useGameStore.getState().discoveredMolecules['cyclohexane']).toBeDefined();
+  });
+});
