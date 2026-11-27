@@ -66,7 +66,10 @@
       "neutral": "Neutral",
       "removeElectron": "Remove one electron (charge +1, cation)",
       "addElectron": "Add one electron (charge −1, anion)",
-      "resetCharge": "Reset charge to neutral (0)"
+      "resetCharge": "Reset charge to neutral (0)",
+      "more": "More",
+      "moreLabel": "More tools and ionic charge",
+      "cancelLinkShort": "Cancel ({symbol})"
     },
     "dock": {
       "title": "Unlocked atoms",
@@ -74,7 +77,10 @@
       "allPeriods": "All",
       "allFamilies": "All families",
       "periodShort": "P{n}",
-      "empty": "No atoms match this filter."
+      "empty": "No atoms match this filter.",
+      "openPicker": "Atoms",
+      "closePicker": "Close atom picker",
+      "activeAtom": "Active atom: {symbol}"
     },
     "status": {
       "empty": "Click on the 3D sheet to place an atom",
@@ -86,6 +92,8 @@
       "freeAssembly": "Free assembly",
       "disconnected": "Separate fragments — use Move or Link to connect them",
       "missionReady": "Mission ready: {title}",
+      "missionReadyShort": "Mission ready",
+      "dismissBanner": "Dismiss tip",
       "shortcuts": "1–4: tools · H: Fill H · R: recenter · Ctrl+Z: undo",
       "alreadySaturated": "All standard valences are already saturated.",
       "moreHydrogenation": "+{count} H added — click « Fill H » again to hydrogenate further.",

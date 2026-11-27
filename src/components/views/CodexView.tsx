@@ -76,15 +76,15 @@ export function CodexView() {
         onClick={() => {
           setSelectedMol(mol);
         }}
-        className={`flex flex-col justify-between rounded-xl border-2 border-zinc-900 p-3.5 text-left transition-transform ${
+        className={`flex min-w-0 flex-col justify-between rounded-xl border-2 border-zinc-900 p-3.5 text-left transition-transform ${
           found
-            ? 'bg-white shadow-[3px_3px_0px_#18181b] hover:-translate-y-0.5 cursor-pointer'
+            ? 'bg-white shadow-[3px_3px_0px_#18181b] [@media(hover:hover)]:hover:-translate-y-0.5 cursor-pointer'
             : 'bg-zinc-100/80 text-zinc-500 cursor-not-allowed'
         }`}
       >
-        <div>
+        <div className="min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <span className="font-display text-base font-bold leading-snug text-zinc-900">
+            <span className="min-w-0 break-words font-display text-base font-bold leading-snug text-zinc-900">
               {found ? getMoleculeName(mol, locale) : '???'}
             </span>
             <span className="shrink-0 rounded-md border border-zinc-900 bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-zinc-900">
@@ -127,21 +127,21 @@ export function CodexView() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-6xl space-y-4 p-3 sm:space-y-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold text-zinc-900 sm:text-3xl">
-            {t('codex.title')}
+            {t('codex.title', undefined, locale)}
           </h1>
-          <p className="text-sm font-semibold text-zinc-700">
+          <p className="text-xs font-semibold text-zinc-700 sm:text-sm">
             {t('codex.subtitle', { found: discoveredSet.size, total: MOLECULES.length }, locale)}
           </p>
         </div>
       </div>
 
       {/* Barre de recherche et filtres */}
-      <div className="neo-card flex flex-wrap items-center gap-2.5 bg-white p-3.5">
-        <div className="relative min-w-[220px] flex-1">
+      <div className="neo-card flex flex-wrap items-center gap-2.5 bg-white p-3 sm:p-3.5">
+        <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[220px] sm:flex-1">
           <label htmlFor="codex-search" className="visually-hidden">
             {t('codex.searchLabel', undefined, locale)}
           </label>
@@ -154,19 +154,19 @@ export function CodexView() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('codex.searchPlaceholder')}
+            placeholder={t('codex.searchPlaceholder', undefined, locale)}
             className="w-full rounded-lg border-2 border-zinc-900 bg-amber-50/40 py-2 pr-3 pl-9 text-sm font-medium"
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex w-full flex-wrap gap-1.5 sm:w-auto">
           {(
             [
-              ['all', t('codex.filterAll')],
-              ['discovered', t('codex.filterDiscovered')],
-              ['isomers', t('codex.filterIsomers')],
-              ['ions', t('codex.filterIons')],
-              ['rings', t('codex.filterRings')],
+              ['all', t('codex.filterAll', undefined, locale)],
+              ['discovered', t('codex.filterDiscovered', undefined, locale)],
+              ['isomers', t('codex.filterIsomers', undefined, locale)],
+              ['ions', t('codex.filterIons', undefined, locale)],
+              ['rings', t('codex.filterRings', undefined, locale)],
             ] as [CodexFilter, string][]
           ).map(([id, label]) => (
             <button
@@ -174,14 +174,14 @@ export function CodexView() {
               type="button"
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
-              className="neo-btn px-2.5 py-1.5 text-xs"
+              className="neo-btn touch-target px-2.5 py-1.5 text-xs"
             >
               {label}
             </button>
           ))}
         </div>
 
-        <div>
+        <div className="w-full min-w-0 sm:w-auto">
           <label htmlFor="codex-atom-filter" className="visually-hidden">
             {t('codex.atomFilterLabel', undefined, locale)}
           </label>
@@ -189,7 +189,7 @@ export function CodexView() {
             id="codex-atom-filter"
             value={atomFilterZ}
             onChange={(e) => setAtomFilterZ(Number(e.target.value))}
-            className="rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-2 text-xs font-bold"
+            className="touch-target w-full max-w-full min-w-0 rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-2 text-xs font-bold sm:w-auto"
           >
             <option value={0}>{t('codex.allAtoms', undefined, locale)}</option>
             {unlockedAtoms.map((z) => {
@@ -226,8 +226,8 @@ export function CodexView() {
                 >
                   {/* Pas de heading dans <summary> (modern-web-guidance: accordion) */}
                   <summary>
-                    <span className="flex flex-1 flex-wrap items-center justify-between gap-2 text-sm">
-                      <span>
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0 break-words">
                         {t('codex.isomerFamilyLabel', undefined, locale)}{' '}
                         <FormattedFormula
                           formula={formulaKey}
@@ -235,12 +235,12 @@ export function CodexView() {
                           className="ml-1 rounded border border-zinc-900 bg-white px-1.5 py-0.5"
                         />
                       </span>
-                      <span className="rounded-md border border-zinc-900 bg-white px-2 py-0.5 font-mono text-xs">
+                      <span className="shrink-0 rounded-md border border-zinc-900 bg-white px-2 py-0.5 font-mono text-xs">
                         {t('codex.foundRatio', { found: foundCount, total: items.length }, locale)}
                       </span>
                     </span>
                   </summary>
-                  <div className="grid grid-cols-1 gap-3 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:p-3.5 lg:grid-cols-3">
                     {items.map(renderMoleculeCard)}
                   </div>
                 </details>
@@ -277,10 +277,10 @@ export function CodexView() {
           subtitle={`${locale === 'en' ? selectedMol.name_fr : selectedMol.name_en} · ${selectedMol.academic_info_json.chemical_family}`}
           maxWidthClass="max-w-xl"
         >
-          <div className="space-y-4">
-            <MoleculeMiniPreview molecule={selectedMol} heightClass="h-52" />
+          <div className="space-y-3 sm:space-y-4">
+            <MoleculeMiniPreview molecule={selectedMol} />
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-lg border-2 border-zinc-900 bg-amber-100 px-2.5 py-1 text-base font-bold">
                   <FormattedFormula formula={selectedMol.formula} charge={selectedMol.charge} />
@@ -305,13 +305,14 @@ export function CodexView() {
                   loadMoleculeInLab(selectedMol.id);
                   setSelectedMol(null);
                 }}
+                className="touch-target w-full sm:w-auto"
               >
                 <FlaskConical className="h-4 w-4" aria-hidden="true" />
                 {t('codex.loadInLab', undefined, locale)}
               </NeoButton>
             </div>
 
-            <p className="rounded-xl border-2 border-zinc-900 bg-white p-3.5 text-sm leading-relaxed text-zinc-800">
+            <p className="break-words rounded-xl border-2 border-zinc-900 bg-white p-3 text-xs leading-relaxed text-zinc-800 sm:p-3.5 sm:text-sm">
               {getMoleculeDescription(selectedMol, locale)}
             </p>
 

@@ -73,7 +73,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
       subtitle={t('settings.subtitle', undefined, locale)}
       maxWidthClass="max-w-lg"
     >
-      <div className="space-y-5">
+      <div className="space-y-4 sm:space-y-5">
         {/* Langue / Language */}
         <section aria-labelledby="settings-lang-heading" className="space-y-2">
           <h2
@@ -88,7 +88,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               type="button"
               aria-pressed={locale === 'fr'}
               onClick={() => setLocale('fr')}
-              className="neo-btn py-2 text-xs"
+              className="neo-btn touch-target py-2 text-xs"
             >
               <span>Français</span>
             </button>
@@ -96,7 +96,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               type="button"
               aria-pressed={locale === 'en'}
               onClick={() => setLocale('en')}
-              className="neo-btn py-2 text-xs"
+              className="neo-btn touch-target py-2 text-xs"
             >
               <span>English</span>
             </button>
@@ -110,12 +110,12 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           <h2 id="settings-diff-heading" className="font-display text-sm font-bold text-zinc-900">
             {t('settings.difficultyHeading', undefined, locale)}
           </h2>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
             <button
               type="button"
               aria-pressed={difficultyMode === 'simplified'}
               onClick={() => setDifficultyMode('simplified')}
-              className="neo-btn flex-col py-2.5 text-xs"
+              className="neo-btn touch-target flex-col px-2 py-2.5 text-center text-xs leading-tight"
             >
               <span>{t('difficulty.simplified.name', undefined, locale)}</span>
             </button>
@@ -123,7 +123,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               type="button"
               aria-pressed={difficultyMode === 'strict'}
               onClick={() => setDifficultyMode('strict')}
-              className="neo-btn flex-col py-2.5 text-xs"
+              className="neo-btn touch-target flex-col px-2 py-2.5 text-center text-xs leading-tight"
             >
               <span>{t('difficulty.strict.name', undefined, locale)}</span>
             </button>
@@ -135,15 +135,15 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         {/* Audio */}
         <section
           aria-labelledby="settings-audio-heading"
-          className="flex items-center justify-between gap-3"
+          className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
         >
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 id="settings-audio-heading" className="font-display text-sm font-bold text-zinc-900">
               {t('settings.audioHeading', undefined, locale)}
             </h2>
             <p className="text-xs text-zinc-600">{t('settings.audioDesc', undefined, locale)}</p>
           </div>
-          <NeoButton size="sm" onClick={toggleMute} aria-pressed={muted}>
+          <NeoButton size="sm" onClick={toggleMute} aria-pressed={muted} className="touch-target shrink-0">
             {muted ? (
               <>
                 <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -169,11 +169,11 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             onChange={handleImportFile}
             className="hidden"
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
             <NeoButton
               size="sm"
               onClick={() => fileInputRef.current?.click()}
-              className="w-full py-2"
+              className="touch-target w-full py-2"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
               {t('settings.importBtn', undefined, locale)}
@@ -182,7 +182,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               variant="primary"
               size="sm"
               onClick={handleExport}
-              className="w-full py-2"
+              className="touch-target w-full py-2"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
               {t('settings.exportBtn', undefined, locale)}
@@ -203,22 +203,22 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         {/* Réinitialisation sécurisée */}
         <section
           aria-labelledby="settings-reset-heading"
-          className="flex flex-wrap items-center justify-between gap-2"
+          className="flex flex-wrap items-center justify-between gap-2.5"
         >
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 id="settings-reset-heading" className="font-display text-sm font-bold text-rose-800">
               {t('settings.resetHeading', undefined, locale)}
             </h2>
             <p className="text-xs text-zinc-600">{t('settings.resetDesc', undefined, locale)}</p>
           </div>
           {!confirmReset ? (
-            <NeoButton variant="rose" size="sm" onClick={() => setConfirmReset(true)}>
+            <NeoButton variant="rose" size="sm" onClick={() => setConfirmReset(true)} className="touch-target shrink-0">
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               {t('settings.resetBtn', undefined, locale)}
             </NeoButton>
           ) : (
-            <div className="flex items-center gap-2">
-              <NeoButton size="sm" onClick={() => setConfirmReset(false)}>
+            <div className="flex flex-wrap items-center gap-2">
+              <NeoButton size="sm" onClick={() => setConfirmReset(false)} className="touch-target">
                 {t('settings.cancel', undefined, locale)}
               </NeoButton>
               <NeoButton
@@ -229,6 +229,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                   setConfirmReset(false);
                   onClose();
                 }}
+                className="touch-target"
               >
                 {t('settings.confirmReset', undefined, locale)}
               </NeoButton>

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "import:molecules": "tsx scripts/import-molecules.ts"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",

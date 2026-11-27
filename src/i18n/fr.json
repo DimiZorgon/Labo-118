@@ -66,7 +66,10 @@
       "neutral": "Neutre",
       "removeElectron": "Retirer un électron (charge +1, cation)",
       "addElectron": "Ajouter un électron (charge −1, anion)",
-      "resetCharge": "Réinitialiser la charge à neutre (0)"
+      "resetCharge": "Réinitialiser la charge à neutre (0)",
+      "more": "Plus",
+      "moreLabel": "Plus d'outils et charge ionique",
+      "cancelLinkShort": "Annuler ({symbol})"
     },
     "dock": {
       "title": "Atomes débloqués",
@@ -74,7 +77,10 @@
       "allPeriods": "Toutes",
       "allFamilies": "Toutes les familles",
       "periodShort": "P{n}",
-      "empty": "Aucun atome ne correspond au filtre."
+      "empty": "Aucun atome ne correspond au filtre.",
+      "openPicker": "Atomes",
+      "closePicker": "Fermer le sélecteur d'atomes",
+      "activeAtom": "Atome actif : {symbol}"
     },
     "status": {
       "empty": "Cliquez sur la feuille 3D pour poser un atome",
@@ -86,6 +92,8 @@
       "freeAssembly": "Assemblage libre",
       "disconnected": "Fragments séparés — utilisez Déplacer ou Lier",
       "missionReady": "Mission prête : {title}",
+      "missionReadyShort": "Mission prête",
+      "dismissBanner": "Masquer l'info",
       "shortcuts": "1–4 : outils · H : +H · R : recentrer · Ctrl+Z : annuler",
       "alreadySaturated": "Toutes les valences usuelles sont déjà saturées.",
       "moreHydrogenation": "+{count} H ajoutés — cliquez encore sur « Compléter les H » pour hydrogéner davantage.",

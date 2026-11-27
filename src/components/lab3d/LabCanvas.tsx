@@ -5,12 +5,28 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { ATOM_BY_Z } from '../../data/atoms';
 import { canAcceptMoreBonds, getRemainingBondPorts } from '../../engine/chemistry';
+import { readWindowViewport } from '../../hooks/useViewport';
 import { useGameStore } from '../../store/useGameStore';
 import { AtomMesh } from './AtomMesh';
 import { BondMesh } from './BondMesh';
 import { WebGLErrorBoundary } from '../ui/WebGLErrorBoundary';
 
 const SNAP_RADIUS = 2.6;
+
+function getCameraPreset(aspect: number): {
+  position: [number, number, number];
+  fov: number;
+} {
+  if (!Number.isFinite(aspect) || aspect >= 0.95) {
+    return { position: [0, 1.8, 7.6], fov: 44 };
+  }
+  const clampedAspect = Math.max(0.5, aspect);
+  const scale = Math.min(1.5, 0.95 / clampedAspect);
+  const z = Number((7.6 * scale).toFixed(2));
+  const y = Number((1.8 * (0.75 + 0.25 * scale)).toFixed(2));
+  const fov = aspect < 0.72 ? 48 : 45;
+  return { position: [0, y, z], fov };
+}
 
 interface GhostPreview {
   position: [number, number, number];
@@ -86,7 +102,7 @@ function WorkbenchScene({
   draggingAtomZ: number | null;
   onSceneReady: (api: SceneBridgeApi) => void;
 }) {
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const interactionPlaneRef = useRef<THREE.Mesh>(null);
 
@@ -118,6 +134,11 @@ function WorkbenchScene({
   const dragAnchorRef = useRef(new THREE.Vector3(0, 0, 0));
   const dragSnapRef = useRef<string | null>(null);
   const justDraggedRef = useRef(false);
+  const activePointersRef = useRef<Set<number>>(new Set());
+  const activePointerIdRef = useRef<number | null>(null);
+  const draggedNodeIdRef = useRef<string | null>(null);
+  draggedNodeIdRef.current = draggedNodeId;
+  const hasAppliedInitialCameraRef = useRef(false);
 
   const dragPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), []);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
@@ -183,39 +204,87 @@ function WorkbenchScene({
     });
   }, [projectClientPoint, onSceneReady]);
 
-  // Global pointerup / pointercancel guard so dragging an existing atom NEVER gets stuck
-  // (even when releasing over another atom or outside the canvas)
-  useEffect(() => {
-    if (!draggedNodeId) return;
-    const finishDrag = () => {
-      const nodeId = draggedNodeId;
-      const targetId = dragSnapRef.current;
+  const endAtomDrag = useCallback(
+    (allowSnap: boolean) => {
+      const nodeId = draggedNodeIdRef.current;
+      if (!nodeId) return;
+      const targetId = allowSnap ? dragSnapRef.current : null;
       dragSnapRef.current = null;
+      activePointerIdRef.current = null;
+      draggedNodeIdRef.current = null;
       setDraggedNodeId(null);
       setDragSnap(null);
       justDraggedRef.current = true;
       window.setTimeout(() => {
         justDraggedRef.current = false;
-      }, 60);
+      }, 90);
       finishAtomMove(nodeId, targetId);
-    };
-    window.addEventListener('pointerup', finishDrag);
-    window.addEventListener('pointercancel', finishDrag);
-    return () => {
-      window.removeEventListener('pointerup', finishDrag);
-      window.removeEventListener('pointercancel', finishDrag);
-    };
-  }, [draggedNodeId, finishAtomMove]);
+    },
+    [finishAtomMove]
+  );
 
-  // Smooth camera reset
+  // Multi-touch guard + pointerup/pointercancel tracking on canvas & window:
+  // If a second finger touches the canvas (pinch-zoom/pan), yield atom drag immediately
+  // and re-enable OrbitControls so 2-finger camera navigation never fights atom dragging.
   useEffect(() => {
-    if (cameraResetTrigger === 0) return;
-    camera.position.set(0, 1.8, 7.6);
-    if (controlsRef.current) {
-      controlsRef.current.target.set(0, 0, 0);
-      controlsRef.current.update();
+    const dom = gl.domElement;
+    const onCanvasPointerDown = (e: PointerEvent) => {
+      activePointersRef.current.add(e.pointerId);
+      if (activePointersRef.current.size > 1 && draggedNodeIdRef.current) {
+        setGhost(null);
+        endAtomDrag(false);
+      }
+    };
+    const onGlobalPointerUpOrCancel = (e: PointerEvent) => {
+      activePointersRef.current.delete(e.pointerId);
+      if (
+        draggedNodeIdRef.current &&
+        (activePointerIdRef.current === null ||
+          e.pointerId === activePointerIdRef.current ||
+          e.type === 'pointercancel')
+      ) {
+        endAtomDrag(e.type !== 'pointercancel');
+      }
+    };
+
+    dom.addEventListener('pointerdown', onCanvasPointerDown, { capture: true });
+    window.addEventListener('pointerup', onGlobalPointerUpOrCancel);
+    window.addEventListener('pointercancel', onGlobalPointerUpOrCancel);
+    return () => {
+      dom.removeEventListener('pointerdown', onCanvasPointerDown, { capture: true });
+      window.removeEventListener('pointerup', onGlobalPointerUpOrCancel);
+      window.removeEventListener('pointercancel', onGlobalPointerUpOrCancel);
+    };
+  }, [gl, endAtomDrag]);
+
+  const applyCameraPreset = useCallback(
+    (aspect: number) => {
+      const preset = getCameraPreset(aspect);
+      camera.position.set(...preset.position);
+      if ('fov' in camera && typeof camera.fov === 'number') {
+        camera.fov = preset.fov;
+        camera.updateProjectionMatrix();
+      }
+      if (controlsRef.current) {
+        controlsRef.current.target.set(0, 0, 0);
+        controlsRef.current.update();
+      }
+    },
+    [camera]
+  );
+
+  // Initial responsive framing + camera reset trigger
+  useEffect(() => {
+    const aspect = size.height > 0 ? size.width / size.height : 1.5;
+    if (!hasAppliedInitialCameraRef.current) {
+      hasAppliedInitialCameraRef.current = true;
+      applyCameraPreset(aspect);
+      return;
     }
-  }, [cameraResetTrigger, camera]);
+    if (cameraResetTrigger > 0) {
+      applyCameraPreset(aspect);
+    }
+  }, [cameraResetTrigger, size.width, size.height, applyCameraPreset]);
 
   // Escape cancels link selection
   useEffect(() => {
@@ -235,7 +304,15 @@ function WorkbenchScene({
 
   const handlePlanePointerMove = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
+      if (activePointersRef.current.size > 1) {
+        setGhost(null);
+        return;
+      }
+
       if (draggedNodeId) {
+        if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
+          return;
+        }
         moveAtomPosition(draggedNodeId, [e.point.x, e.point.y, e.point.z]);
         const moving = nodeMap.get(draggedNodeId);
         if (moving) {
@@ -254,7 +331,7 @@ function WorkbenchScene({
         return;
       }
 
-      if (activeTool !== 'place') {
+      if (e.pointerType === 'touch' || activeTool !== 'place') {
         setGhost(null);
         return;
       }
@@ -289,6 +366,7 @@ function WorkbenchScene({
 
   const handlePlaneClick = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
+      if (activePointersRef.current.size > 1) return;
       if (draggedNodeId || justDraggedRef.current) return;
       if (activeTool !== 'place') return;
       if (e.delta > 6) return; // Ignore orbit drag release
@@ -308,6 +386,7 @@ function WorkbenchScene({
 
   const handleAtomClick = useCallback(
     (nodeId: string, e: ThreeEvent<MouseEvent>) => {
+      if (activePointersRef.current.size > 1) return;
       if (draggedNodeId || justDraggedRef.current) return;
       if (e.delta > 6) return;
       if (activeTool === 'move') return;
@@ -351,11 +430,17 @@ function WorkbenchScene({
   const handleAtomPointerDown = useCallback(
     (nodeId: string, e: ThreeEvent<PointerEvent>) => {
       if (e.button === 2) return; // Ignore right-click
+      if (activePointersRef.current.size > 1) return;
+      if (activePointerIdRef.current !== null && activePointerIdRef.current !== e.pointerId) {
+        return;
+      }
       if (activeTool === 'move' || e.shiftKey) {
         const node = nodeMap.get(nodeId);
         if (node) {
           dragAnchorRef.current.set(node.position[0], node.position[1], node.position[2]);
         }
+        activePointerIdRef.current = e.pointerId;
+        draggedNodeIdRef.current = nodeId;
         beginAtomMove();
         setGhost(null);
         setDraggedNodeId(nodeId);
@@ -502,6 +587,7 @@ function WorkbenchScene({
         dampingFactor={0.08}
         minDistance={2.8}
         maxDistance={22}
+        touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         makeDefault
       />
     </>
@@ -510,6 +596,11 @@ function WorkbenchScene({
 
 export function LabCanvas({ draggingAtomZ }: { draggingAtomZ: number | null }) {
   const apiRef = useRef<SceneBridgeApi | null>(null);
+  const initialCamera = useMemo(() => {
+    const vp = readWindowViewport();
+    const aspect = vp.height > 0 ? vp.width / vp.height : 1.5;
+    return getCameraPreset(aspect);
+  }, []);
 
   const handleSceneReady = useCallback((api: SceneBridgeApi) => {
     apiRef.current = api;
@@ -557,7 +648,7 @@ export function LabCanvas({ draggingAtomZ }: { draggingAtomZ: number | null }) {
     >
       <WebGLErrorBoundary>
         <Canvas
-          camera={{ position: [0, 1.8, 7.6], fov: 44 }}
+          camera={initialCamera}
           dpr={[1, 2]}
           gl={{ antialias: true, alpha: true }}
         >

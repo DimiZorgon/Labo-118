@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { useViewport } from '../../hooks/useViewport';
 import { parseRawMoleculeGraph } from '../../engine/chemistry';
 import { solveMoleculeGeometry3D } from '../../engine/geometry3d';
 import { getMoleculeName, t } from '../../i18n';
@@ -17,9 +18,11 @@ interface MoleculeMiniPreviewProps {
 
 export function MoleculeMiniPreview({
   molecule,
-  heightClass = 'h-48',
+  heightClass,
 }: MoleculeMiniPreviewProps) {
   const locale = useGameStore((s) => s.locale);
+  const { isShortLandscape } = useViewport();
+  const resolvedHeightClass = isShortLandscape ? 'h-28' : (heightClass ?? 'h-36 sm:h-52');
   const { nodes, edges, cameraDist } = useMemo(() => {
     const parsed = parseRawMoleculeGraph(molecule.graph_json, molecule.charge);
     const initial: GraphNode[] = parsed.nodes.map((n) => ({
@@ -44,7 +47,7 @@ export function MoleculeMiniPreview({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl border-2 border-zinc-900 notebook-paper ${heightClass}`}
+      className={`relative w-full overflow-hidden rounded-xl border-2 border-zinc-900 notebook-paper ${resolvedHeightClass}`}
       aria-label={`3D: ${getMoleculeName(molecule, locale)}`}
     >
       <WebGLErrorBoundary compact>
@@ -84,7 +87,7 @@ export function MoleculeMiniPreview({
         </Canvas>
       </WebGLErrorBoundary>
       <span className="pointer-events-none absolute right-2 bottom-1.5 rounded bg-white/85 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600">
-        {t('codex.rotate3d')}
+        {t('codex.rotate3d', undefined, locale)}
       </span>
     </div>
   );
