@@ -175,6 +175,8 @@ interface GameState {
   claimPassiveNa: () => number;
   ensureHintTarget: (forceNew?: boolean) => void;
   unlockNextHintTier: (useFree: boolean) => boolean;
+  exportSaveData: () => string;
+  importSaveData: (rawJson: string) => { ok: boolean; error?: string };
   resetAllProgress: () => void;
 }
 
@@ -905,6 +907,168 @@ export const useGameStore = create<GameState>()(
             activeHint: { ...state.activeHint, unlockedLevel: nextLevel },
           });
           return true;
+        },
+
+        exportSaveData: () => {
+          const s = get();
+          return JSON.stringify(
+            {
+              app: 'labo-118',
+              version: 1,
+              exportedAt: new Date().toISOString(),
+              data: {
+                hasChosenDifficulty: s.hasChosenDifficulty,
+                difficultyMode: s.difficultyMode,
+                locale: s.locale,
+                muted: s.muted,
+                unlockedAtoms: s.unlockedAtoms,
+                discoveredMolecules: s.discoveredMolecules,
+                claimedMissions: s.claimedMissions,
+                unlockedAchievements: s.unlockedAchievements,
+                naBalance: s.naBalance,
+                lastPassiveClaimAt: s.lastPassiveClaimAt,
+                lastFreeHintAt: s.lastFreeHintAt,
+                dailyStreak: s.dailyStreak,
+                completedDailyDates: s.completedDailyDates,
+              },
+            },
+            null,
+            2
+          );
+        },
+
+        importSaveData: (rawJson) => {
+          const currentLocale = get().locale;
+          try {
+            const parsed: unknown = JSON.parse(rawJson);
+            if (!parsed || typeof parsed !== 'object') {
+              return { ok: false, error: t('settings.importError', undefined, currentLocale) };
+            }
+            const root = parsed as Record<string, unknown>;
+            const payload =
+              root.app === 'labo-118' && root.data && typeof root.data === 'object'
+                ? (root.data as Record<string, unknown>)
+                : root;
+
+            if (!Array.isArray(payload.unlockedAtoms)) {
+              return { ok: false, error: t('settings.importError', undefined, currentLocale) };
+            }
+
+            const validAtoms = new Set<number>([1]);
+            for (const item of payload.unlockedAtoms) {
+              if (typeof item === 'number' && Number.isInteger(item) && item >= 1 && item <= 118) {
+                validAtoms.add(item);
+              }
+            }
+            const unlockedAtoms = Array.from(validAtoms).sort((a, b) => a - b);
+
+            const discoveredMolecules: Record<string, UserDiscoveryRecord> = {};
+            if (payload.discoveredMolecules && typeof payload.discoveredMolecules === 'object') {
+              for (const [molId, rec] of Object.entries(
+                payload.discoveredMolecules as Record<string, unknown>
+              )) {
+                if (!MOLECULE_BY_ID.has(molId) || !rec || typeof rec !== 'object') continue;
+                const r = rec as Record<string, unknown>;
+                discoveredMolecules[molId] = {
+                  moleculeId: molId,
+                  discoveredAt:
+                    typeof r.discoveredAt === 'string' ? r.discoveredAt : new Date().toISOString(),
+                  discoveredVia: r.discoveredVia === 'daily' ? 'daily' : 'sandbox',
+                };
+              }
+            }
+
+            const validMissionIds = new Set(MISSIONS.map((m) => m.id));
+            const claimedMissions = Array.isArray(payload.claimedMissions)
+              ? Array.from(
+                  new Set(
+                    payload.claimedMissions.filter(
+                      (id): id is string => typeof id === 'string' && validMissionIds.has(id)
+                    )
+                  )
+                )
+              : [];
+
+            const validAchIds = new Set(ACHIEVEMENTS.map((a) => a.id));
+            const unlockedAchievements = Array.isArray(payload.unlockedAchievements)
+              ? Array.from(
+                  new Set(
+                    payload.unlockedAchievements.filter(
+                      (id): id is string => typeof id === 'string' && validAchIds.has(id)
+                    )
+                  )
+                )
+              : [];
+
+            const completedDailyDates = Array.isArray(payload.completedDailyDates)
+              ? Array.from(
+                  new Set(
+                    payload.completedDailyDates.filter(
+                      (d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+                    )
+                  )
+                ).sort()
+              : [];
+
+            const naBalance =
+              typeof payload.naBalance === 'number' && Number.isFinite(payload.naBalance)
+                ? Math.max(0, Math.floor(payload.naBalance))
+                : 30;
+            const difficultyMode: DifficultyMode =
+              payload.difficultyMode === 'strict' ? 'strict' : 'simplified';
+            const nextLocale: LocaleCode =
+              payload.locale === 'en' ? 'en' : payload.locale === 'fr' ? 'fr' : currentLocale;
+            const muted = typeof payload.muted === 'boolean' ? payload.muted : get().muted;
+            const hasChosenDifficulty =
+              typeof payload.hasChosenDifficulty === 'boolean' ? payload.hasChosenDifficulty : true;
+            const lastPassiveClaimAt =
+              typeof payload.lastPassiveClaimAt === 'string'
+                ? payload.lastPassiveClaimAt
+                : new Date().toISOString();
+            const lastFreeHintAt =
+              typeof payload.lastFreeHintAt === 'string' ? payload.lastFreeHintAt : null;
+
+            soundEngine.setMuted(muted);
+            setI18nLocale(nextLocale);
+
+            set({
+              hasChosenDifficulty,
+              difficultyMode,
+              locale: nextLocale,
+              muted,
+              nodes: [],
+              edges: [],
+              charge: 0,
+              history: [],
+              selectedAtomZ: 1,
+              activeTool: 'place',
+              linkSourceNodeId: null,
+              lastMatchedMoleculeId: null,
+              currentFormula: '',
+              statusBanner: null,
+              unlockedAtoms,
+              discoveredMolecules,
+              claimedMissions,
+              unlockedAchievements,
+              naBalance,
+              lastPassiveClaimAt,
+              lastFreeHintAt,
+              activeHint: null,
+              completedDailyDates,
+              dailyStreak: computeDailyStreak(completedDailyDates, getTodayIsoDate()),
+              pendingDiscovery: null,
+            });
+
+            soundEngine.playMissionComplete();
+            get().pushToast({
+              title: t('settings.importSuccess', undefined, nextLocale),
+              tone: 'success',
+            });
+            return { ok: true };
+          } catch {
+            soundEngine.playSoftReject();
+            return { ok: false, error: t('settings.importError', undefined, currentLocale) };
+          }
         },
 
         resetAllProgress: () => {

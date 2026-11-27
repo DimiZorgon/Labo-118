@@ -180,4 +180,34 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
     const achEn = getAchievementText(achFirst, 'en');
     expect(achEn.title).toBe('First Breath');
   });
+
+  it('exports and imports player save data cleanly while rejecting invalid JSON', () => {
+    useGameStore.setState({
+      unlockedAtoms: [1, 2, 6, 8],
+      naBalance: 250,
+      difficultyMode: 'strict',
+      locale: 'en',
+      discoveredMolecules: {
+        h2: { moleculeId: 'h2', discoveredAt: '2026-05-01T00:00:00.000Z', discoveredVia: 'sandbox' },
+      },
+    });
+
+    const exported = useGameStore.getState().exportSaveData();
+    useGameStore.getState().resetAllProgress();
+    expect(useGameStore.getState().unlockedAtoms).toEqual([1]);
+    expect(useGameStore.getState().naBalance).toBe(30);
+
+    // Invalid payloads rejected safely
+    expect(useGameStore.getState().importSaveData('{bad json')).toMatchObject({ ok: false });
+    expect(useGameStore.getState().importSaveData('{}')).toMatchObject({ ok: false });
+
+    // Valid round-trip restores full progress
+    expect(useGameStore.getState().importSaveData(exported)).toEqual({ ok: true });
+    const restored = useGameStore.getState();
+    expect(restored.unlockedAtoms).toEqual([1, 2, 6, 8]);
+    expect(restored.naBalance).toBe(250);
+    expect(restored.difficultyMode).toBe('strict');
+    expect(restored.locale).toBe('en');
+    expect(restored.discoveredMolecules['h2']).toBeDefined();
+  });
 });

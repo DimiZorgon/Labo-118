@@ -209,9 +209,12 @@
     "audioDesc": "Bruitages synthétisés hors-ligne.",
     "muted": "Muet",
     "enabled": "Activé",
-    "storageHeading": "Sauvegarde navigateur",
-    "storageBadge": "100 % Local",
-    "storageDesc": "Votre progression (atomes, molécules, missions, Nₐ et défis du jour) est enregistrée automatiquement dans le navigateur (localStorage), 100 % hors-ligne et sans compte requis.",
+    "dataActionsLabel": "Import et export de la sauvegarde",
+    "importBtn": "Importer",
+    "exportBtn": "Exporter",
+    "importSuccess": "Sauvegarde importée avec succès !",
+    "importError": "Fichier de sauvegarde invalide ou corrompu.",
+    "exportSuccess": "Sauvegarde exportée en JSON.",
     "resetHeading": "Réinitialiser la partie locale",
     "resetDesc": "Repart uniquement avec l'Hydrogène (H).",
     "resetBtn": "Réinitialiser",
@@ -230,7 +233,9 @@
     "period3Bonus": " • Ions & Défi du jour ouverts !",
     "elementUnlocked": "Élément débloqué : {symbol} ({name})",
     "passiveClaimed": "+{amount} Nₐ récoltés !",
-    "passiveBody": "Recharge passive du laboratoire."
+    "passiveBody": "Recharge passive du laboratoire.",
+    "exportSuccess": "Sauvegarde exportée (JSON).",
+    "importSuccess": "Sauvegarde importée avec succès !"
   },
   "errors": {
     "webglTitle": "Affichage 3D indisponible",
