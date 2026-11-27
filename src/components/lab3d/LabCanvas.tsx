@@ -8,6 +8,7 @@ import { canAcceptMoreBonds, getRemainingBondPorts } from '../../engine/chemistr
 import { useGameStore } from '../../store/useGameStore';
 import { AtomMesh } from './AtomMesh';
 import { BondMesh } from './BondMesh';
+import { WebGLErrorBoundary } from '../ui/WebGLErrorBoundary';
 
 const SNAP_RADIUS = 2.6;
 
@@ -510,13 +511,6 @@ function WorkbenchScene({
 export function LabCanvas({ draggingAtomZ }: { draggingAtomZ: number | null }) {
   const apiRef = useRef<SceneBridgeApi | null>(null);
 
-  const nodes = useGameStore((s) => s.nodes);
-  const edges = useGameStore((s) => s.edges);
-  const charge = useGameStore((s) => s.charge);
-  const difficultyMode = useGameStore((s) => s.difficultyMode);
-  const selectedAtomZ = useGameStore((s) => s.selectedAtomZ);
-  const addAtomAtPosition = useGameStore((s) => s.addAtomAtPosition);
-
   const handleSceneReady = useCallback((api: SceneBridgeApi) => {
     apiRef.current = api;
   }, []);
@@ -524,7 +518,7 @@ export function LabCanvas({ draggingAtomZ }: { draggingAtomZ: number | null }) {
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
-    const previewZ = draggingAtomZ ?? selectedAtomZ;
+    const previewZ = draggingAtomZ ?? useGameStore.getState().selectedAtomZ;
     apiRef.current?.updateDragPreview(e.clientX, e.clientY, previewZ);
   };
 
@@ -539,9 +533,17 @@ export function LabCanvas({ draggingAtomZ }: { draggingAtomZ: number | null }) {
     const z = Number(zStr);
     if (!Number.isInteger(z) || z < 1 || z > 118) return;
 
+    const state = useGameStore.getState();
     const hit = apiRef.current?.projectClientPoint(e.clientX, e.clientY) ?? new THREE.Vector3(0, 0, 0);
-    const { bestId } = findNearestSnappableNode(hit, z, nodes, edges, difficultyMode, charge);
-    addAtomAtPosition(z, [hit.x, hit.y, hit.z], bestId);
+    const { bestId } = findNearestSnappableNode(
+      hit,
+      z,
+      state.nodes,
+      state.edges,
+      state.difficultyMode,
+      state.charge
+    );
+    state.addAtomAtPosition(z, [hit.x, hit.y, hit.z], bestId);
   };
 
   return (
@@ -553,13 +555,15 @@ export function LabCanvas({ draggingAtomZ }: { draggingAtomZ: number | null }) {
       className="relative h-full w-full touch-none select-none"
       aria-label="Espace d’assemblage moléculaire 3D"
     >
-      <Canvas
-        camera={{ position: [0, 1.8, 7.6], fov: 44 }}
-        dpr={[1, 2]}
-        gl={{ antialias: true, alpha: true }}
-      >
-        <WorkbenchScene draggingAtomZ={draggingAtomZ} onSceneReady={handleSceneReady} />
-      </Canvas>
+      <WebGLErrorBoundary>
+        <Canvas
+          camera={{ position: [0, 1.8, 7.6], fov: 44 }}
+          dpr={[1, 2]}
+          gl={{ antialias: true, alpha: true }}
+        >
+          <WorkbenchScene draggingAtomZ={draggingAtomZ} onSceneReady={handleSceneReady} />
+        </Canvas>
+      </WebGLErrorBoundary>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { NeoButton } from '../ui/NeoButton';
 export function OnboardingModal() {
   const hasChosenDifficulty = useGameStore((s) => s.hasChosenDifficulty);
   const chooseDifficulty = useGameStore((s) => s.chooseDifficulty);
+  const locale = useGameStore((s) => s.locale);
   const [selected, setSelected] = useState<DifficultyMode>('simplified');
 
   return (
@@ -16,18 +17,14 @@ export function OnboardingModal() {
       open={!hasChosenDifficulty}
       onClose={() => chooseDifficulty(selected)}
       dismissible={false}
-      title={`${t('app.title')} — ${t('app.subtitle')}`}
-      subtitle={t('app.tagline')}
+      title={`${t('app.title', undefined, locale)} — ${t('app.subtitle', undefined, locale)}`}
+      subtitle={t('app.tagline', undefined, locale)}
       maxWidthClass="max-w-2xl"
     >
       <div className="space-y-5">
         <div className="flex items-start gap-3 rounded-xl border-2 border-zinc-900 bg-white p-3.5 text-sm">
           <Atom className="mt-0.5 h-6 w-6 shrink-0 text-blue-600" aria-hidden="true" />
-          <p className="text-zinc-800">
-            Vous démarrez avec un seul élément : l’<strong>Hydrogène (H)</strong>. Assemblez des
-            atomes en 3D, débloquez les <strong>7 badges des gaz nobles</strong> et complétez les{' '}
-            <strong>118 cases du tableau périodique</strong> !
-          </p>
+          <p className="text-zinc-800">{t('difficulty.intro', undefined, locale)}</p>
         </div>
 
         <div>

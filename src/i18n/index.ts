@@ -1,24 +1,41 @@
+import { ATOM_BY_Z } from '../data/atoms';
+import type {
+  AchievementDefinition,
+  AtomElement,
+  MissionDefinition,
+  MoleculeDefinition,
+} from '../types/chemistry';
+import en from './en.json';
 import fr from './fr.json';
 
-export type LocaleCode = 'fr';
+export type LocaleCode = 'fr' | 'en';
 
 const locales: Record<LocaleCode, Record<string, unknown>> = {
   fr,
+  en,
 };
 
 let currentLocale: LocaleCode = 'fr';
 
 export function setLocale(locale: LocaleCode): void {
   currentLocale = locale;
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = locale;
+  }
 }
 
 export function getLocale(): LocaleCode {
   return currentLocale;
 }
 
-export function t(key: string, params?: Record<string, string | number>): string {
+export function t(
+  key: string,
+  params?: Record<string, string | number>,
+  localeOverride?: LocaleCode
+): string {
+  const active = localeOverride ?? currentLocale;
   const parts = key.split('.');
-  let node: unknown = locales[currentLocale];
+  let node: unknown = locales[active];
   for (const part of parts) {
     if (node && typeof node === 'object' && part in node) {
       node = (node as Record<string, unknown>)[part];
@@ -31,4 +48,119 @@ export function t(key: string, params?: Record<string, string | number>): string
   return node.replace(/\{(\w+)\}/g, (_, k: string) =>
     k in params ? String(params[k]) : `{${k}}`
   );
+}
+
+export function getAtomName(atom: AtomElement, locale: LocaleCode = currentLocale): string {
+  return locale === 'en' ? atom.name_en : atom.name_fr;
+}
+
+export function getMoleculeName(
+  mol: MoleculeDefinition,
+  locale: LocaleCode = currentLocale
+): string {
+  return locale === 'en' ? mol.name_en : mol.name_fr;
+}
+
+export function getMoleculeDescription(
+  mol: MoleculeDefinition,
+  locale: LocaleCode = currentLocale
+): string {
+  if (locale === 'fr') return mol.fun_description_fr;
+  const ionPart = mol.is_ion
+    ? mol.charge > 0
+      ? `Positively charged cation (+${mol.charge})`
+      : `Negatively charged anion (${mol.charge})`
+    : 'Neutral compound';
+  const ringPart = mol.has_ring ? ' featuring a cyclic ring structure' : '';
+  return `${mol.name_en} (${mol.formula}) — ${ionPart}${ringPart}, composed of ${mol.atom_count} atoms (molar mass ${mol.academic_info_json.molar_mass} g/mol, Period ${mol.min_period_required}+).`;
+}
+
+export function getMissionText(
+  mission: MissionDefinition,
+  locale: LocaleCode = currentLocale
+): { title: string; description: string } {
+  if (locale === 'fr') {
+    return { title: mission.title_fr, description: mission.description_fr };
+  }
+
+  const rewardAtom =
+    mission.reward_atomic_number !== null
+      ? ATOM_BY_Z.get(mission.reward_atomic_number)
+      : undefined;
+  const rewardLabel = rewardAtom ? `${rewardAtom.name_en} (${rewardAtom.symbol})` : 'the reward';
+
+  const title = mission.is_period_gate
+    ? `Period ${mission.required_period} Gate: ${rewardAtom?.name_en ?? 'Noble Gas'}`
+    : rewardAtom
+      ? `Unlock ${rewardAtom.name_en} (${rewardAtom.symbol})`
+      : mission.title_fr;
+
+  const p = mission.params_json;
+  const target = p.targetCount ?? 1;
+  let description = '';
+
+  switch (mission.mission_type) {
+    case 'specific_molecule':
+      description = `Synthesize ${p.moleculeSlug?.toUpperCase() ?? 'the target molecule'} in the 3D lab to unlock ${rewardLabel}.`;
+      break;
+    case 'total_molecules':
+      description = `Discover ${target} distinct molecule${target > 1 ? 's' : ''} in total to unlock ${rewardLabel}.`;
+      break;
+    case 'discover_with_atom': {
+      const srcAtom = p.atomicNumber ? ATOM_BY_Z.get(p.atomicNumber) : undefined;
+      const srcLabel = srcAtom ? `${srcAtom.name_en} (${srcAtom.symbol})` : `element Z=${p.atomicNumber}`;
+      description = `Discover ${target} molecule${target > 1 ? 's' : ''} containing ${srcLabel} to unlock ${rewardLabel}.`;
+      break;
+    }
+    case 'discover_ion':
+      description = `Craft ${target} ion${target > 1 ? 's' : ''} using the electron (+e⁻ / −e⁻) control to unlock ${rewardLabel}.`;
+      break;
+    case 'discover_ring':
+      description = `Build ${target} cyclic (ring) molecule${target > 1 ? 's' : ''} to unlock ${rewardLabel}.`;
+      break;
+    case 'discover_isomer':
+      description = `Discover ${target} constitutional isomer pair${target > 1 ? 's' : ''} to unlock ${rewardLabel}.`;
+      break;
+    case 'daily_streak':
+      description = `Complete ${target} Daily Molecule challenge${target > 1 ? 's' : ''} to unlock ${rewardLabel}.`;
+      break;
+    case 'period_elements_count':
+      description =
+        p.period && p.period > 0
+          ? `Unlock ${target} elements from Period ${p.period} to unlock ${rewardLabel}.`
+          : `Unlock ${target} elements across the periodic table to unlock ${rewardLabel}!`;
+      break;
+    default:
+      description = mission.description_fr;
+  }
+
+  return { title, description };
+}
+
+const ACHIEVEMENT_EN: Record<string, { title: string; description: string }> = {
+  noble_he: { title: 'Helium Badge (Period 1)', description: 'Complete Period 1 and unlock Helium (He).' },
+  noble_ne: { title: 'Neon Badge (Period 2)', description: 'Complete Period 2 and unlock Neon (Ne) + Ions + Daily Challenge.' },
+  noble_ar: { title: 'Argon Badge (Period 3)', description: 'Complete Period 3 and unlock Argon (Ar).' },
+  noble_kr: { title: 'Krypton Badge (Period 4)', description: 'Complete Period 4 and unlock Krypton (Kr).' },
+  noble_xe: { title: 'Xenon Badge (Period 5)', description: 'Complete Period 5 and unlock Xenon (Xe).' },
+  noble_rn: { title: 'Radon Badge (Period 6)', description: 'Complete Period 6 and unlock Radon (Rn).' },
+  noble_og: { title: 'Oganesson Badge (Period 7)', description: 'Unlock element 118 and complete the entire periodic table!' },
+  first_breath: { title: 'First Breath', description: 'Discover Dihydrogen (H₂) or Dioxygen (O₂).' },
+  organic_chemist: { title: 'Organic Chemist', description: 'Discover 10 molecules containing Carbon (C).' },
+  mirror_mirror: { title: 'Mirror, Mirror', description: 'Discover your first constitutional isomer pair.' },
+  fully_charged: { title: 'Fully Charged', description: 'Discover your first cation or anion.' },
+  lord_of_rings: { title: 'Lord of the Rings', description: 'Discover 5 cyclic molecules.' },
+  diligent_daily: { title: 'Lab Regular', description: 'Complete 7 Daily Molecule challenges.' },
+  pharmacist: { title: 'Head Pharmacist', description: 'Synthesize Paracetamol, Aspirin, or Caffeine.' },
+  master_mendeleev: { title: 'Master of Mendeleev', description: 'Unlock all 118 elements of the periodic table!' },
+};
+
+export function getAchievementText(
+  ach: AchievementDefinition,
+  locale: LocaleCode = currentLocale
+): { title: string; description: string } {
+  if (locale === 'fr') {
+    return { title: ach.title_fr, description: ach.description_fr };
+  }
+  return ACHIEVEMENT_EN[ach.code] ?? { title: ach.title_fr, description: ach.description_fr };
 }

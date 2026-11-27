@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, FlaskConical, Lock, Search } from 'lucide-react';
+import { FlaskConical, Lock, Search } from 'lucide-react';
 import { ATOM_BY_Z } from '../../data/atoms';
 import { MOLECULES } from '../../data/molecules';
-import { t } from '../../i18n';
+import { getAtomName, getMoleculeDescription, getMoleculeName, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { MoleculeDefinition } from '../../types/chemistry';
 import { FormattedFormula } from '../../utils/formatFormula';
 import { MoleculeMiniPreview } from '../lab3d/MoleculeMiniPreview';
+import { AcademicInfoPanel } from '../ui/AcademicInfoPanel';
 import { ModalDialog } from '../ui/ModalDialog';
 import { NeoButton } from '../ui/NeoButton';
 
@@ -16,12 +17,12 @@ export function CodexView() {
   const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
   const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
   const loadMoleculeInLab = useGameStore((s) => s.loadMoleculeInLab);
+  const locale = useGameStore((s) => s.locale);
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<CodexFilter>('all');
   const [atomFilterZ, setAtomFilterZ] = useState<number>(0);
   const [selectedMol, setSelectedMol] = useState<MoleculeDefinition | null>(null);
-  const [showAcademic, setShowAcademic] = useState(false);
 
   const discoveredSet = useMemo(() => new Set(Object.keys(discoveredMolecules)), [discoveredMolecules]);
 
@@ -73,7 +74,6 @@ export function CodexView() {
         type="button"
         disabled={!found}
         onClick={() => {
-          setShowAcademic(false);
           setSelectedMol(mol);
         }}
         className={`flex flex-col justify-between rounded-xl border-2 border-zinc-900 p-3.5 text-left transition-transform ${
@@ -85,7 +85,7 @@ export function CodexView() {
         <div>
           <div className="flex items-start justify-between gap-2">
             <span className="font-display text-base font-bold leading-snug text-zinc-900">
-              {found ? mol.name_fr : '???'}
+              {found ? getMoleculeName(mol, locale) : '???'}
             </span>
             <span className="shrink-0 rounded-md border border-zinc-900 bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-zinc-900">
               {found ? (
@@ -97,8 +97,8 @@ export function CodexView() {
           </div>
           <p className="mt-1.5 line-clamp-2 text-xs text-zinc-600">
             {found
-              ? mol.fun_description_fr
-              : `${t('codex.undiscovered')} · Période ${mol.min_period_required}+ (${mol.atom_count} atomes)`}
+              ? getMoleculeDescription(mol, locale)
+              : `${t('codex.undiscovered', undefined, locale)} · P${mol.min_period_required}+ (${mol.atom_count} ${t('nav.atomsUnit', undefined, locale)})`}
           </p>
         </div>
 
@@ -130,8 +130,7 @@ export function CodexView() {
             {t('codex.title')}
           </h1>
           <p className="text-sm font-semibold text-zinc-700">
-            {discoveredSet.size} / {MOLECULES.length} molécules découvertes · Les familles
-            d’isomères de constitution sont regroupées en accordéons.
+            {t('codex.subtitle', { found: discoveredSet.size, total: MOLECULES.length }, locale)}
           </p>
         </div>
       </div>
@@ -188,13 +187,17 @@ export function CodexView() {
             onChange={(e) => setAtomFilterZ(Number(e.target.value))}
             className="rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-2 text-xs font-bold"
           >
-            <option value={0}>Tous les atomes</option>
+            <option value={0}>{t('codex.allAtoms', undefined, locale)}</option>
             {unlockedAtoms.map((z) => {
               const a = ATOM_BY_Z.get(z);
               if (!a || a.is_noble_gas) return null;
               return (
                 <option key={z} value={z}>
-                  Contient {a.symbol} ({a.name_fr})
+                  {t(
+                    'codex.containsAtom',
+                    { symbol: a.symbol, name: getAtomName(a, locale) },
+                    locale
+                  )}
                 </option>
               );
             })}
@@ -206,7 +209,7 @@ export function CodexView() {
       {isomerGroups.length > 0 && (
         <section aria-labelledby="codex-isomers-heading" className="space-y-3">
           <h2 id="codex-isomers-heading" className="font-display text-lg font-bold text-zinc-900">
-            Familles d’isomères de constitution ({isomerGroups.length})
+            {t('codex.isomerFamiliesHeading', { count: isomerGroups.length }, locale)}
           </h2>
           <div className="space-y-3">
             {isomerGroups.map(([formulaKey, items]) => {
@@ -221,7 +224,7 @@ export function CodexView() {
                   <summary>
                     <span className="flex flex-1 flex-wrap items-center justify-between gap-2 text-sm">
                       <span>
-                        Famille d’isomères{' '}
+                        {t('codex.isomerFamilyLabel', undefined, locale)}{' '}
                         <FormattedFormula
                           formula={formulaKey}
                           charge={items[0]?.charge}
@@ -229,7 +232,7 @@ export function CodexView() {
                         />
                       </span>
                       <span className="rounded-md border border-zinc-900 bg-white px-2 py-0.5 font-mono text-xs">
-                        {foundCount} / {items.length} découvert(s)
+                        {t('codex.foundRatio', { found: foundCount, total: items.length }, locale)}
                       </span>
                     </span>
                   </summary>
@@ -247,7 +250,7 @@ export function CodexView() {
       {standalones.length > 0 && (
         <section aria-labelledby="codex-singles-heading" className="space-y-3">
           <h2 id="codex-singles-heading" className="font-display text-lg font-bold text-zinc-900">
-            Molécules ({standalones.length})
+            {t('codex.moleculesHeading', { count: standalones.length }, locale)}
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {standalones.map(renderMoleculeCard)}
@@ -257,7 +260,7 @@ export function CodexView() {
 
       {filtered.length === 0 && (
         <div className="neo-card bg-white p-8 text-center text-sm font-semibold text-zinc-600">
-          Aucune molécule ne correspond à vos filtres actuels.
+          {t('codex.empty', undefined, locale)}
         </div>
       )}
 
@@ -266,8 +269,8 @@ export function CodexView() {
         <ModalDialog
           open={Boolean(selectedMol)}
           onClose={() => setSelectedMol(null)}
-          title={selectedMol.name_fr}
-          subtitle={`${selectedMol.name_en} · ${selectedMol.academic_info_json.chemical_family}`}
+          title={getMoleculeName(selectedMol, locale)}
+          subtitle={`${locale === 'en' ? selectedMol.name_fr : selectedMol.name_en} · ${selectedMol.academic_info_json.chemical_family}`}
           maxWidthClass="max-w-xl"
         >
           <div className="space-y-4">
@@ -280,12 +283,14 @@ export function CodexView() {
                 </span>
                 {selectedMol.is_ion && (
                   <span className="rounded-md border border-zinc-900 bg-sky-200 px-2 py-0.5 text-xs font-bold">
-                    {selectedMol.charge > 0 ? 'Cation' : 'Anion'}
+                    {selectedMol.charge > 0
+                      ? t('discovery.cation', undefined, locale)
+                      : t('discovery.anion', undefined, locale)}
                   </span>
                 )}
                 {selectedMol.has_ring && (
                   <span className="rounded-md border border-zinc-900 bg-violet-200 px-2 py-0.5 text-xs font-bold">
-                    Molécule cyclique
+                    {t('discovery.cyclic', undefined, locale)}
                   </span>
                 )}
               </div>
@@ -298,18 +303,18 @@ export function CodexView() {
                 }}
               >
                 <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                {t('codex.loadInLab')}
+                {t('codex.loadInLab', undefined, locale)}
               </NeoButton>
             </div>
 
             <p className="rounded-xl border-2 border-zinc-900 bg-white p-3.5 text-sm leading-relaxed text-zinc-800">
-              {selectedMol.fun_description_fr}
+              {getMoleculeDescription(selectedMol, locale)}
             </p>
 
             {selectedMol.auto_unlock_isomers && selectedMol.auto_unlock_isomers.length > 0 && (
               <div className="rounded-xl border-2 border-zinc-900 bg-violet-50 p-3 text-xs">
                 <p className="font-display font-bold text-violet-950">
-                  Stéréoisomères / conformères associés :
+                  {t('discovery.autoIsomersTitle', undefined, locale)}
                 </p>
                 <ul className="mt-1 space-y-1 text-zinc-800">
                   {selectedMol.auto_unlock_isomers.map((iso, i) => (
@@ -321,69 +326,7 @@ export function CodexView() {
               </div>
             )}
 
-            <div>
-              <button
-                type="button"
-                aria-expanded={showAcademic}
-                onClick={() => setShowAcademic((v) => !v)}
-                className="neo-btn w-full justify-between bg-sky-100 px-3.5 py-2 text-xs"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <BookOpen className="h-4 w-4" aria-hidden="true" />
-                  {showAcademic ? t('discovery.hideAcademic') : t('discovery.academicToggle')}
-                </span>
-                {showAcademic ? (
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-
-              {showAcademic && (
-                <dl className="mt-2.5 grid grid-cols-1 gap-2 rounded-xl border-2 border-zinc-900 bg-white p-3.5 text-xs sm:grid-cols-2">
-                  <div>
-                    <dt className="font-bold text-zinc-500">{t('discovery.molarMass')}</dt>
-                    <dd className="font-mono font-bold">
-                      {selectedMol.academic_info_json.molar_mass} g/mol
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-zinc-500">{t('discovery.geometry')}</dt>
-                    <dd className="font-semibold">{selectedMol.academic_info_json.geometry}</dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-zinc-500">{t('discovery.polarity')}</dt>
-                    <dd className="font-semibold">{selectedMol.academic_info_json.polarity}</dd>
-                  </div>
-                  <div>
-                    <dt className="font-bold text-zinc-500">{t('discovery.family')}</dt>
-                    <dd className="font-semibold">
-                      {selectedMol.academic_info_json.chemical_family}
-                    </dd>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <dt className="font-bold text-zinc-500">{t('discovery.bonds')}</dt>
-                    <dd className="font-semibold">
-                      {selectedMol.academic_info_json.bonds_summary}
-                    </dd>
-                  </div>
-                  {selectedMol.academic_info_json.iupac_name && (
-                    <div className="sm:col-span-2">
-                      <dt className="font-bold text-zinc-500">{t('discovery.iupac')}</dt>
-                      <dd className="font-mono">{selectedMol.academic_info_json.iupac_name}</dd>
-                    </div>
-                  )}
-                  {selectedMol.academic_info_json.pharma_note && (
-                    <div className="sm:col-span-2 rounded-lg border border-emerald-700 bg-emerald-50 p-2">
-                      <dt className="font-bold text-emerald-900">{t('discovery.pharmaNote')}</dt>
-                      <dd className="text-emerald-950">
-                        {selectedMol.academic_info_json.pharma_note}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-              )}
-            </div>
+            <AcademicInfoPanel key={selectedMol.id} info={selectedMol.academic_info_json} />
           </div>
         </ModalDialog>
       )}

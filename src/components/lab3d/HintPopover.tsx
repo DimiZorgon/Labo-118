@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Lightbulb, RefreshCw, Sparkles } from 'lucide-react';
+import { MOLECULES } from '../../data/molecules';
 import { buildHintTiers, getFreeHintRemainingMs } from '../../engine/progression';
 import { t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
@@ -18,6 +19,7 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
   const naBalance = useGameStore((s) => s.naBalance);
   const lastFreeHintAt = useGameStore((s) => s.lastFreeHintAt);
   const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
+  const locale = useGameStore((s) => s.locale);
   const ensureHintTarget = useGameStore((s) => s.ensureHintTarget);
   const unlockNextHintTier = useGameStore((s) => s.unlockNextHintTier);
   const setSelectedAtomZ = useGameStore((s) => s.setSelectedAtomZ);
@@ -33,15 +35,15 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
 
   const remainingMs = getFreeHintRemainingMs(lastFreeHintAt, now);
   const freeReady = remainingMs === 0;
-  const tiers = activeHint ? buildHintTiers(activeHint.targetMoleculeId) : [];
+  const tiers = activeHint ? buildHintTiers(activeHint.targetMoleculeId, MOLECULES, locale) : [];
   const nextTier = activeHint && activeHint.unlockedLevel < 3 ? tiers[activeHint.unlockedLevel] : null;
 
   return (
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={t('hints.title')}
-      subtitle={t('hints.subtitle')}
+      title={t('hints.title', undefined, locale)}
+      subtitle={t('hints.subtitle', undefined, locale)}
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-4">
@@ -49,16 +51,18 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-zinc-900 bg-white px-3.5 py-2.5 text-xs font-bold">
           <span className="inline-flex items-center gap-1.5 text-emerald-700">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {freeReady ? t('hints.freeReady') : t('hints.freeCooldown', { time: formatMs(remainingMs) })}
+            {freeReady
+              ? t('hints.freeReady', undefined, locale)
+              : t('hints.freeCooldown', { time: formatMs(remainingMs) }, locale)}
           </span>
           <span className="rounded-md border border-zinc-900 bg-amber-200 px-2 py-0.5 font-mono">
-            Solde : {naBalance} Nₐ
+            {t('hints.balance', { count: naBalance }, locale)}
           </span>
         </div>
 
         {!activeHint || tiers.length === 0 ? (
           <div className="neo-card-sm bg-emerald-50 p-4 text-sm font-medium text-emerald-950">
-            {t('hints.noneAvailable')}
+            {t('hints.noneAvailable', undefined, locale)}
           </div>
         ) : (
           <>
@@ -74,10 +78,10 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display text-sm font-bold text-zinc-900">
-                        Niveau {tier.level} — {tier.label}
+                        {t('hints.levelLabel', { level: tier.level, label: tier.label }, locale)}
                       </span>
                       <span className="rounded border border-zinc-900 bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold">
-                        {unlocked ? 'Débloqué' : `${tier.cost} Nₐ`}
+                        {unlocked ? t('hints.unlocked', undefined, locale) : `${tier.cost} Nₐ`}
                       </span>
                     </div>
                     <p className="mt-1.5 text-sm text-zinc-800">
@@ -85,7 +89,7 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
                         tier.content
                       ) : (
                         <span className="italic text-zinc-500">
-                          Cliquez ci-dessous pour révéler cet indice.
+                          {t('hints.lockedPrompt', undefined, locale)}
                         </span>
                       )}
                     </p>
@@ -102,7 +106,7 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
                               onClose();
                             }}
                           >
-                            Sélectionner {tier.startAtomSymbol} au labo
+                            {t('hints.selectInLab', { symbol: tier.startAtomSymbol }, locale)}
                           </NeoButton>
                         </div>
                       )}

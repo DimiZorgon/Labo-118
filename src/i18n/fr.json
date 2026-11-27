@@ -2,7 +2,16 @@
   "app": {
     "title": "Labo 118",
     "subtitle": "Alchimie Périodique",
-    "tagline": "Assemblez des atomes en 3D et complétez les 118 éléments !"
+    "tagline": "Assemblez des atomes en 3D et complétez les 118 éléments !",
+    "skipToMain": "Aller au contenu principal",
+    "closeModal": "Fermer la fenêtre",
+    "closeToast": "Fermer la notification",
+    "titles": {
+      "lab": "Laboratoire 3D | Labo 118 — Alchimie Périodique",
+      "periodic": "Tableau Périodique 118 | Labo 118",
+      "codex": "Codex des Molécules | Labo 118",
+      "missions": "Missions & Badges | Labo 118"
+    }
   },
   "nav": {
     "lab": "Laboratoire",
@@ -10,18 +19,24 @@
     "codex": "Codex",
     "missions": "Missions",
     "daily": "Défi du jour",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "atomsUnit": "atomes",
+    "moleculesUnit": "molécules",
+    "period": "Période {n}"
   },
   "difficulty": {
     "title": "Choisissez votre style de chimiste",
     "subtitle": "Vous pourrez changer de mode à tout moment dans les paramètres.",
+    "intro": "Vous démarrez avec un seul élément : l’Hydrogène (H). Assemblez des atomes en 3D, débloquez les 7 badges des gaz nobles et complétez les 118 cases du tableau périodique !",
     "strict": {
       "name": "Mode Chimiste (Strict)",
+      "short": "Mode Strict",
       "badge": "Règle de l'octet",
       "desc": "Application rigoureuse de la valence maximale : un atome refuse l'aimantation si toutes ses liaisons sont saturées."
     },
     "simplified": {
       "name": "Mode Découverte (Simplifié)",
+      "short": "Mode Simplifié",
       "badge": "Recommandé pour débuter",
       "desc": "Tolérance sur les valences intermédiaires et aide visuelle renforcée sur les liaisons disponibles."
     },
@@ -39,9 +54,12 @@
       "recenter": "Recentrer la vue",
       "hints": "Indices",
       "mute": "Mode muet",
-      "unmute": "Mode muet",
-      "chargeLabel": "Charge ionique",
-      "chargeLocked": "Débloqué en Période 3"
+      "chargeLabel": "Électrons et charge ionique",
+      "chargeLocked": "Débloqué en Période 3",
+      "neutral": "Neutre",
+      "removeElectron": "Retirer un électron (charge +1, cation)",
+      "addElectron": "Ajouter un électron (charge −1, anion)",
+      "resetCharge": "Réinitialiser la charge à neutre (0)"
     },
     "dock": {
       "title": "Atomes débloqués",
@@ -52,15 +70,21 @@
       "empty": "Aucun atome ne correspond au filtre."
     },
     "status": {
-      "empty": "Cliquez ou glissez un atome sur la feuille 3D pour commencer",
+      "empty": "Cliquez sur la feuille 3D pour poser un atome",
       "startHint": "Astuce : assemblez deux atomes H pour créer du Dihydrogène (H₂) !",
       "moveHint": "Mode Déplacer : glissez un atome pour le repositionner ou l'aimanter à un autre.",
       "linkSelectFirst": "Mode Lier : cliquez sur un 1er atome, puis sur un 2e pour fermer une liaison ou un cycle.",
       "linkSelectSecond": "Cliquez sur un second atome à lier à {symbol} (Échap pour annuler).",
       "eraseHint": "Mode Gomme : cliquez sur un atome ou une liaison (ou clic droit) pour supprimer.",
-      "valenceBlocked": "Valence maximale atteinte sur {symbol} (Mode Chimiste Strict).",
-      "knownMolecule": "Molécule connue : {name}",
-      "unknownAssembly": "Assemblage libre ({formula}) — pas encore dans la base"
+      "freeAssembly": "Assemblage libre",
+      "disconnected": "Fragments séparés — utilisez Déplacer ou Lier",
+      "missionReady": "Mission prête : {title}",
+      "shortcuts": "1–4 : outils · H : +H · R : recentrer · Ctrl+Z : annuler",
+      "alreadySaturated": "Toutes les valences usuelles sont déjà saturées.",
+      "moreHydrogenation": "+{count} H ajoutés — cliquez encore sur « Compléter les H » pour hydrogéner davantage.",
+      "alreadyBonded": "Ces deux atomes sont déjà liés !",
+      "nobleGasInert": "{name} ({symbol}) est un gaz noble inerte : il ne forme pas de liaison !",
+      "valenceBlocked": "Valence maximale atteinte sur {symbol} (Mode Chimiste Strict)."
     }
   },
   "hints": {
@@ -68,9 +92,11 @@
     "subtitle": "Besoin d'un coup de pouce ? Voici une molécule faisable avec vos atomes actuels.",
     "freeReady": "1 indice gratuit prêt !",
     "freeCooldown": "Recharge gratuite dans {time}",
-    "tier1": "Piste de départ (Atome initial)",
-    "tier2": "Recette exacte (Composition)",
-    "tier3": "Plan de montage (Formule & Squelette)",
+    "balance": "Solde : {count} Nₐ",
+    "levelLabel": "Niveau {level} — {label}",
+    "unlocked": "Débloqué",
+    "lockedPrompt": "Cliquez ci-dessous pour révéler cet indice.",
+    "selectInLab": "Sélectionner {symbol} au labo",
     "noneAvailable": "Bravo ! Vous avez déjà découvert toutes les molécules faisables avec vos atomes actuels. Réclamez vos missions pour débloquer de nouveaux éléments !",
     "useFree": "Utiliser l'indice gratuit",
     "buy": "Débloquer ({cost} Nₐ)",
@@ -90,14 +116,18 @@
     "family": "Famille chimique",
     "bonds": "Liaisons",
     "iupac": "Nom IUPAC",
-    "pharmaNote": "Note pharmaceutique"
+    "pharmaNote": "Note pharmaceutique",
+    "cation": "Cation",
+    "anion": "Anion",
+    "cyclic": "Cyclique",
+    "constitutionalIsomer": "Isomère de constitution"
   },
   "periodic": {
     "title": "Tableau Périodique des 118 Éléments",
     "unlockedCount": "{count} / 118 éléments débloqués",
+    "subtitle": "Cliquez sur une case pour consulter sa fiche scientifique ou sa condition de déblocage.",
+    "unlocked": "Débloqué",
     "locked": "Verrouillé",
-    "unlockCondition": "Condition de déblocage",
-    "atomicNumber": "Numéro atomique (Z)",
     "atomicMass": "Masse atomique",
     "periodGroup": "Période / Groupe",
     "block": "Bloc",
@@ -105,8 +135,14 @@
     "ionization": "1re ionisation",
     "electronegativity": "Électronégativité",
     "valences": "Valences usuelles",
+    "inert": "Inerte (gaz noble)",
     "discoveredWith": "Molécules découvertes avec {symbol}",
     "noneDiscoveredWith": "Aucune molécule contenant cet élément n'a encore été découverte.",
+    "useInLab": "Utiliser {symbol} au labo",
+    "unlockNow": "Débloquer {symbol} maintenant (+{na} Nₐ)",
+    "requiresPeriod": "Requiert d'abord l'accès à la Période {period}.",
+    "lanthanides": "Lanthanides",
+    "actinides": "Actinides",
     "families": {
       "nonmetal": "Non-métal",
       "noble_gas": "Gaz noble",
@@ -122,32 +158,83 @@
   },
   "codex": {
     "title": "Codex des Molécules",
+    "subtitle": "{found} / {total} molécules découvertes · Les familles d'isomères de constitution sont regroupées en accordéons.",
     "searchPlaceholder": "Rechercher par nom, formule (ex: H2O, Aspirine)...",
     "filterAll": "Toutes",
     "filterDiscovered": "Découvertes",
     "filterIons": "Ions",
     "filterIsomers": "Isomères",
     "filterRings": "Cycles",
-    "isomerGroupLabel": "Famille d'isomères — {formula} ({found}/{total})",
+    "allAtoms": "Tous les atomes",
+    "containsAtom": "Contient {symbol} ({name})",
+    "isomerFamiliesHeading": "Familles d'isomères de constitution ({count})",
+    "isomerFamilyLabel": "Famille d'isomères",
+    "foundRatio": "{found} / {total} découvert(s)",
+    "moleculesHeading": "Molécules ({count})",
+    "empty": "Aucune molécule ne correspond à vos filtres actuels.",
     "undiscovered": "Molécule non découverte",
-    "loadInLab": "Recharger dans le labo"
+    "loadInLab": "Recharger dans le labo",
+    "rotate3d": "3D · Faire pivoter"
   },
   "missions": {
     "title": "Missions & Badges",
+    "subtitle": "Période actuelle : Période {period} · {claimed} / {total} missions accomplies",
+    "showClaimed": "Voir les missions terminées ({count})",
+    "hideClaimed": "Masquer les missions terminées ({count})",
     "periodGateBadge": "PALIER GAZ NOBLE — PÉRIODE {period}",
+    "activeHeading": "Missions actives ({count})",
+    "allPeriodClaimed": "Toutes les missions de la période actuelle sont réclamées ! Validez le palier Gaz Noble ci-dessus pour ouvrir la période suivante.",
+    "claimedHeading": "Missions accomplies ({count})",
     "claim": "Réclamer",
-    "claimed": "Réclamée",
-    "inProgress": "En cours",
     "unlocksAtom": "Débloque {symbol} ({name})",
-    "achievementsTitle": "Badges Gaz Nobles & Succès",
-    "nobleBadgesTitle": "Les 7 Badges des Gaz Nobles"
+    "nobleBadgesTitle": "Les 7 Badges des Gaz Nobles",
+    "achievementsHeading": "Succès du laboratoire ({unlocked}/{total})"
   },
   "daily": {
     "title": "Molécule du jour",
+    "edition": "Édition du {date}",
     "locked": "Débloquez le Badge Néon (fin de Période 2) pour accéder au défi quotidien.",
     "instruction": "Construisez cette molécule en 3D dans le laboratoire (seul son nom est révélé !) :",
+    "hiddenHint": "Formule et structure masquées — à vous de l'assembler en 3D !",
     "completed": "Défi du jour relevé ! Revenez demain pour entretenir votre série.",
     "streak": "Série actuelle : {count} jour(s)",
     "goToLab": "Construire dans le labo"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "subtitle": "Langue, difficulté, audio et sauvegarde locale",
+    "languageHeading": "Langue / Language",
+    "difficultyHeading": "Mode de difficulté",
+    "audioHeading": "Effets sonores (Web Audio)",
+    "audioDesc": "Bruitages synthétisés hors-ligne.",
+    "muted": "Muet",
+    "enabled": "Activé",
+    "storageHeading": "Sauvegarde navigateur",
+    "storageBadge": "100 % Local",
+    "storageDesc": "Votre progression (atomes, molécules, missions, Nₐ et défis du jour) est enregistrée automatiquement dans le navigateur (localStorage), 100 % hors-ligne et sans compte requis.",
+    "resetHeading": "Réinitialiser la partie locale",
+    "resetDesc": "Repart uniquement avec l'Hydrogène (H).",
+    "resetBtn": "Réinitialiser",
+    "cancel": "Annuler",
+    "confirmReset": "Confirmer l'effacement"
+  },
+  "toasts": {
+    "achievementUnlocked": "Succès débloqué : {title}",
+    "strictEnabled": "Mode Chimiste (Strict) activé",
+    "simplifiedEnabled": "Mode Découverte (Simplifié) activé",
+    "ionsLockedTitle": "Système d'ions verrouillé",
+    "ionsLockedBody": "Débloquez le Badge Néon (fin de Période 2) pour créer des cations et anions !",
+    "nobleEarned": "Badge {name} obtenu !",
+    "tableCompleted": "Félicitations ! Tableau 118/118 complété (+{na} Nₐ) !",
+    "periodUnlocked": "Période {period} déverrouillée (+{na} Nₐ)",
+    "period3Bonus": " • Ions & Défi du jour ouverts !",
+    "elementUnlocked": "Élément débloqué : {symbol} ({name})",
+    "passiveClaimed": "+{amount} Nₐ récoltés !",
+    "passiveBody": "Recharge passive du laboratoire."
+  },
+  "errors": {
+    "webglTitle": "Affichage 3D indisponible",
+    "webglDesc": "Le contexte WebGL a été interrompu ou n'est pas disponible sur cet appareil.",
+    "retry": "Réessayer"
   }
 }

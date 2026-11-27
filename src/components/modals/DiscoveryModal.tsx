@@ -1,33 +1,33 @@
-import { useState } from 'react';
-import { BookOpen, CalendarCheck, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
-import { t } from '../../i18n';
+import { CalendarCheck, Sparkles } from 'lucide-react';
+import { getMoleculeDescription, getMoleculeName, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { FormattedFormula } from '../../utils/formatFormula';
 import { MoleculeMiniPreview } from '../lab3d/MoleculeMiniPreview';
+import { AcademicInfoPanel } from '../ui/AcademicInfoPanel';
 import { ModalDialog } from '../ui/ModalDialog';
 import { NeoButton } from '../ui/NeoButton';
 
 export function DiscoveryModal() {
   const pending = useGameStore((s) => s.pendingDiscovery);
   const dismiss = useGameStore((s) => s.dismissDiscovery);
-  const [showAcademic, setShowAcademic] = useState(false);
-
-  const handleClose = () => {
-    setShowAcademic(false);
-    dismiss();
-  };
+  const locale = useGameStore((s) => s.locale);
 
   if (!pending) return null;
 
   const { molecule, isDailyChallenge, rewardNa } = pending;
-  const info = molecule.academic_info_json;
+  const primaryName = getMoleculeName(molecule, locale);
+  const secondaryName = locale === 'en' ? molecule.name_fr : molecule.name_en;
 
   return (
     <ModalDialog
       open={Boolean(pending)}
-      onClose={handleClose}
-      title={isDailyChallenge ? t('discovery.dailyTitle') : t('discovery.newTitle')}
-      subtitle={`${molecule.name_fr} · ${molecule.name_en}`}
+      onClose={dismiss}
+      title={
+        isDailyChallenge
+          ? t('discovery.dailyTitle', undefined, locale)
+          : t('discovery.newTitle', undefined, locale)
+      }
+      subtitle={`${primaryName} · ${secondaryName}`}
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-4">
@@ -35,24 +35,26 @@ export function DiscoveryModal() {
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-2xl font-bold text-zinc-900">{molecule.name_fr}</h2>
+            <h2 className="font-display text-2xl font-bold text-zinc-900">{primaryName}</h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
               <span className="rounded-md border-2 border-zinc-900 bg-white px-2 py-0.5 text-sm font-bold">
                 <FormattedFormula formula={molecule.formula} charge={molecule.charge} />
               </span>
               {molecule.is_ion && (
                 <span className="rounded-md border border-zinc-900 bg-sky-200 px-2 py-0.5 text-xs font-bold">
-                  {molecule.charge > 0 ? 'Cation' : 'Anion'}
+                  {molecule.charge > 0
+                    ? t('discovery.cation', undefined, locale)
+                    : t('discovery.anion', undefined, locale)}
                 </span>
               )}
               {molecule.has_ring && (
                 <span className="rounded-md border border-zinc-900 bg-violet-200 px-2 py-0.5 text-xs font-bold">
-                  Cyclique
+                  {t('discovery.cyclic', undefined, locale)}
                 </span>
               )}
               {molecule.isomer_group_key && (
                 <span className="rounded-md border border-zinc-900 bg-amber-200 px-2 py-0.5 text-xs font-bold">
-                  Isomère de constitution
+                  {t('discovery.constitutionalIsomer', undefined, locale)}
                 </span>
               )}
             </div>
@@ -70,14 +72,14 @@ export function DiscoveryModal() {
 
         {/* Description vulgarisée & ludique par défaut */}
         <p className="rounded-xl border-2 border-zinc-900 bg-white p-3.5 text-sm leading-relaxed text-zinc-800">
-          {molecule.fun_description_fr}
+          {getMoleculeDescription(molecule, locale)}
         </p>
 
         {/* Stéréoisomères / conformères débloqués automatiquement ensemble */}
         {molecule.auto_unlock_isomers && molecule.auto_unlock_isomers.length > 0 && (
           <div className="rounded-xl border-2 border-zinc-900 bg-violet-50 p-3">
             <p className="font-display text-xs font-bold uppercase tracking-wide text-violet-900">
-              {t('discovery.autoIsomersTitle')}
+              {t('discovery.autoIsomersTitle', undefined, locale)}
             </p>
             <ul className="mt-1.5 space-y-1 text-xs text-zinc-800">
               {molecule.auto_unlock_isomers.map((iso, i) => (
@@ -89,66 +91,12 @@ export function DiscoveryModal() {
           </div>
         )}
 
-        {/* Bouton "+ Infos académiques" */}
-        <div>
-          <button
-            type="button"
-            aria-expanded={showAcademic}
-            onClick={() => setShowAcademic((v) => !v)}
-            className="neo-btn w-full justify-between bg-sky-100 px-3.5 py-2 text-xs"
-          >
-            <span className="inline-flex items-center gap-2">
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-              {showAcademic ? t('discovery.hideAcademic') : t('discovery.academicToggle')}
-            </span>
-            {showAcademic ? (
-              <ChevronUp className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-
-          {showAcademic && (
-            <dl className="mt-2.5 grid grid-cols-1 gap-2 rounded-xl border-2 border-zinc-900 bg-white p-3.5 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="font-bold text-zinc-500">{t('discovery.molarMass')}</dt>
-                <dd className="font-mono font-bold text-zinc-900">{info.molar_mass} g/mol</dd>
-              </div>
-              <div>
-                <dt className="font-bold text-zinc-500">{t('discovery.geometry')}</dt>
-                <dd className="font-semibold text-zinc-900">{info.geometry}</dd>
-              </div>
-              <div>
-                <dt className="font-bold text-zinc-500">{t('discovery.polarity')}</dt>
-                <dd className="font-semibold text-zinc-900">{info.polarity}</dd>
-              </div>
-              <div>
-                <dt className="font-bold text-zinc-500">{t('discovery.family')}</dt>
-                <dd className="font-semibold text-zinc-900">{info.chemical_family}</dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="font-bold text-zinc-500">{t('discovery.bonds')}</dt>
-                <dd className="font-semibold text-zinc-900">{info.bonds_summary}</dd>
-              </div>
-              {info.iupac_name && (
-                <div className="sm:col-span-2">
-                  <dt className="font-bold text-zinc-500">{t('discovery.iupac')}</dt>
-                  <dd className="font-mono text-zinc-900">{info.iupac_name}</dd>
-                </div>
-              )}
-              {info.pharma_note && (
-                <div className="sm:col-span-2 rounded-lg border border-emerald-700 bg-emerald-50 p-2">
-                  <dt className="font-bold text-emerald-900">{t('discovery.pharmaNote')}</dt>
-                  <dd className="text-emerald-950">{info.pharma_note}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-        </div>
+        {/* Panneau "+ Infos académiques" partagé */}
+        <AcademicInfoPanel key={molecule.id} info={molecule.academic_info_json} />
 
         <div className="flex justify-end pt-1">
-          <NeoButton variant="primary" onClick={handleClose} autoFocus>
-            {t('discovery.continue')}
+          <NeoButton variant="primary" onClick={dismiss} autoFocus>
+            {t('discovery.continue', undefined, locale)}
           </NeoButton>
         </div>
       </div>

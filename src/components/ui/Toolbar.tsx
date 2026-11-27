@@ -32,15 +32,19 @@ export function Toolbar({
 
     const initTabStops = () => {
       const items = getItems();
-      const hasZero = items.some((b) => b.tabIndex === 0);
-      if (!hasZero && items.length > 0) {
-        items.forEach((b, idx) => {
-          b.tabIndex = idx === 0 ? 0 : -1;
-        });
-      }
+      if (items.length === 0) return;
+      const activeIdx = items.findIndex((b) => b === document.activeElement);
+      const zeroIdx = activeIdx >= 0 ? activeIdx : items.findIndex((b) => b.tabIndex === 0);
+      const keepIdx = zeroIdx >= 0 ? zeroIdx : 0;
+      items.forEach((b, idx) => {
+        b.tabIndex = idx === keepIdx ? 0 : -1;
+      });
     };
 
     initTabStops();
+
+    const observer = new MutationObserver(() => initTabStops());
+    observer.observe(bar, { childList: true, subtree: true });
 
     const onFocusIn = (e: FocusEvent) => {
       const items = getItems();
@@ -82,6 +86,7 @@ export function Toolbar({
     bar.addEventListener('focusin', onFocusIn);
     bar.addEventListener('keydown', onKeyDown);
     return () => {
+      observer.disconnect();
       bar.removeEventListener('focusin', onFocusIn);
       bar.removeEventListener('keydown', onKeyDown);
     };

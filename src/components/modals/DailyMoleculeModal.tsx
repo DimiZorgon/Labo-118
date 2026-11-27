@@ -6,7 +6,7 @@ import {
   getDailyMoleculeForDate,
   getTodayIsoDate,
 } from '../../engine/progression';
-import { t } from '../../i18n';
+import { getMoleculeName, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { ModalDialog } from '../ui/ModalDialog';
 import { NeoButton } from '../ui/NeoButton';
@@ -15,6 +15,7 @@ export function DailyMoleculeModal({ open, onClose }: { open: boolean; onClose: 
   const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
   const completedDailyDates = useGameStore((s) => s.completedDailyDates);
   const setActiveView = useGameStore((s) => s.setActiveView);
+  const locale = useGameStore((s) => s.locale);
 
   const currentPeriod = computeCurrentPeriod(new Set(unlockedAtoms));
   const unlocked = currentPeriod >= 3;
@@ -27,21 +28,21 @@ export function DailyMoleculeModal({ open, onClose }: { open: boolean; onClose: 
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={t('daily.title')}
-      subtitle={`Édition du ${today}`}
+      title={t('daily.title', undefined, locale)}
+      subtitle={t('daily.edition', { date: today }, locale)}
       maxWidthClass="max-w-md"
     >
       {!unlocked ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-zinc-900 bg-zinc-100 p-6 text-center">
           <Lock className="h-9 w-9 text-zinc-600" aria-hidden="true" />
-          <p className="text-sm font-semibold text-zinc-800">{t('daily.locked')}</p>
+          <p className="text-sm font-semibold text-zinc-800">{t('daily.locked', undefined, locale)}</p>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-zinc-900 bg-amber-100 px-3.5 py-2.5 text-xs font-bold">
             <span className="inline-flex items-center gap-1.5">
               <Flame className="h-4 w-4 text-orange-600" aria-hidden="true" />
-              {t('daily.streak', { count: dailyStreak })}
+              {t('daily.streak', { count: dailyStreak }, locale)}
             </span>
             <span className="rounded-md border border-zinc-900 bg-emerald-300 px-2 py-0.5 font-mono">
               +100 Nₐ
@@ -50,12 +51,14 @@ export function DailyMoleculeModal({ open, onClose }: { open: boolean; onClose: 
 
           <div className="rounded-xl border-2 border-zinc-900 bg-white p-5 text-center shadow-[3px_3px_0px_#18181b]">
             <Calendar className="mx-auto h-6 w-6 text-violet-600" aria-hidden="true" />
-            <p className="mt-2 text-xs font-semibold text-zinc-600">{t('daily.instruction')}</p>
+            <p className="mt-2 text-xs font-semibold text-zinc-600">
+              {t('daily.instruction', undefined, locale)}
+            </p>
             <p className="mt-3 font-display text-2xl font-bold text-zinc-900">
-              « {dailyMol.name_fr} »
+              « {getMoleculeName(dailyMol, locale)} »
             </p>
             <p className="mt-1 text-xs italic text-zinc-500">
-              Formule et structure masquées — à vous de l’assembler en 3D !
+              {t('daily.hiddenHint', undefined, locale)}
             </p>
           </div>
 

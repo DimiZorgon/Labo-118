@@ -4,7 +4,7 @@ import { ATOMS, FAMILY_COLORS } from '../../data/atoms';
 import { MISSION_BY_REWARD_Z } from '../../data/missions';
 import { MOLECULES } from '../../data/molecules';
 import { computeCurrentPeriod, evaluateMissionProgress } from '../../engine/progression';
-import { t } from '../../i18n';
+import { getAtomName, getMissionText, getMoleculeName, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { AtomElement } from '../../types/chemistry';
 import { FormattedFormula } from '../../utils/formatFormula';
@@ -16,6 +16,7 @@ export function PeriodicTableView() {
   const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
   const claimedMissions = useGameStore((s) => s.claimedMissions);
   const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const locale = useGameStore((s) => s.locale);
   const claimMission = useGameStore((s) => s.claimMission);
   const loadMoleculeInLab = useGameStore((s) => s.loadMoleculeInLab);
   const setSelectedAtomZ = useGameStore((s) => s.setSelectedAtomZ);
@@ -79,8 +80,10 @@ export function PeriodicTableView() {
           backgroundColor: isUnlocked ? fam.bg : '#e4e4e7',
         }}
         onClick={() => setSelectedAtom(atom)}
-        aria-label={`${atom.name_fr} (${atom.symbol}), numéro atomique ${atom.atomic_number}, ${
-          isUnlocked ? 'débloqué' : 'verrouillé'
+        aria-label={`${getAtomName(atom, locale)} (${atom.symbol}), Z=${atom.atomic_number}, ${
+          isUnlocked
+            ? t('periodic.unlocked', undefined, locale)
+            : t('periodic.locked', undefined, locale)
         }`}
         className={`relative flex min-h-[3.5rem] flex-col items-center justify-center rounded-lg border-2 border-zinc-900 p-1 text-center transition-transform hover:-translate-y-0.5 ${
           isUnlocked
@@ -99,7 +102,7 @@ export function PeriodicTableView() {
         )}
         <span className="mt-1 font-display text-sm font-bold leading-none">{atom.symbol}</span>
         <span className="mt-0.5 max-w-full truncate text-[8px] font-semibold leading-tight">
-          {atom.name_fr}
+          {getAtomName(atom, locale)}
         </span>
       </button>
     );
@@ -113,8 +116,8 @@ export function PeriodicTableView() {
             {t('periodic.title')}
           </h1>
           <p className="text-sm font-semibold text-zinc-700">
-            {t('periodic.unlockedCount', { count: unlockedAtoms.length })} · Cliquez sur une case
-            pour consulter sa fiche scientifique ou sa condition de déblocage.
+            {t('periodic.unlockedCount', { count: unlockedAtoms.length }, locale)} ·{' '}
+            {t('periodic.subtitle', undefined, locale)}
           </p>
         </div>
 
@@ -161,13 +164,13 @@ export function PeriodicTableView() {
           <div className="space-y-1.5 pt-2">
             <div className="grid grid-cols-18 gap-1.5">
               <div className="col-span-3 flex items-center justify-end pr-2 font-display text-xs font-bold text-teal-900">
-                Lanthanides
+                {t('periodic.lanthanides', undefined, locale)}
               </div>
               {lanthanides.map((a) => renderCell(a))}
             </div>
             <div className="grid grid-cols-18 gap-1.5">
               <div className="col-span-3 flex items-center justify-end pr-2 font-display text-xs font-bold text-fuchsia-900">
-                Actinides
+                {t('periodic.actinides', undefined, locale)}
               </div>
               {actinides.map((a) => renderCell(a))}
             </div>
@@ -180,8 +183,8 @@ export function PeriodicTableView() {
         <ModalDialog
           open={Boolean(selectedAtom)}
           onClose={() => setSelectedAtom(null)}
-          title={`${selectedAtom.symbol} — ${selectedAtom.name_fr}`}
-          subtitle={`${selectedAtom.name_en} · ${t(`periodic.families.${selectedAtom.family}`)}`}
+          title={`${selectedAtom.symbol} — ${getAtomName(selectedAtom, locale)}`}
+          subtitle={`${locale === 'en' ? selectedAtom.name_fr : selectedAtom.name_en} · ${t(`periodic.families.${selectedAtom.family}`, undefined, locale)}`}
           maxWidthClass="max-w-lg"
         >
           <div className="space-y-4">
@@ -206,16 +209,20 @@ export function PeriodicTableView() {
                         : 'bg-zinc-200 text-zinc-700'
                     }`}
                   >
-                    {unlockedSet.has(selectedAtom.atomic_number) ? 'Débloqué' : t('periodic.locked')}
+                    {unlockedSet.has(selectedAtom.atomic_number)
+                      ? t('periodic.unlocked', undefined, locale)
+                      : t('periodic.locked', undefined, locale)}
                   </span>
                   {selectedAtom.is_noble_gas && (
                     <span className="rounded-md border border-zinc-900 bg-violet-200 px-2 py-0.5 text-xs font-bold">
-                      Badge Période {selectedAtom.period}
+                      {t('nav.period', { n: selectedAtom.period }, locale)}
                     </span>
                   )}
                 </div>
                 <p className="mt-1.5 text-xs font-semibold text-zinc-700">
-                  {selectedAtom.unlock_order_hint}
+                  {selectedMission
+                    ? getMissionText(selectedMission, locale).description
+                    : selectedAtom.unlock_order_hint}
                 </p>
               </div>
             </div>
@@ -224,7 +231,9 @@ export function PeriodicTableView() {
             {!unlockedSet.has(selectedAtom.atomic_number) && selectedMission && selectedMissionEval && (
               <div className="rounded-xl border-2 border-zinc-900 bg-amber-50 p-3.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-zinc-900">{selectedMission.title_fr}</span>
+                  <span className="font-bold text-zinc-900">
+                    {getMissionText(selectedMission, locale).title}
+                  </span>
                   <span className="font-mono font-bold">
                     {Math.min(selectedMissionEval.progress, selectedMissionEval.target)} /{' '}
                     {selectedMissionEval.target}
@@ -232,7 +241,7 @@ export function PeriodicTableView() {
                 </div>
                 {selectedMission.required_period > currentPeriod ? (
                   <p className="mt-1 text-zinc-600">
-                    Requiert d’abord l’accès à la <strong>Période {selectedMission.required_period}</strong>.
+                    {t('periodic.requiresPeriod', { period: selectedMission.required_period }, locale)}
                   </p>
                 ) : selectedMissionEval.isComplete && !claimedMissions.includes(selectedMission.id) ? (
                   <div className="mt-2">
@@ -242,7 +251,11 @@ export function PeriodicTableView() {
                       onClick={() => claimMission(selectedMission.id)}
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      Débloquer {selectedAtom.symbol} maintenant (+{selectedMission.reward_na} Nₐ)
+                      {t(
+                        'periodic.unlockNow',
+                        { symbol: selectedAtom.symbol, na: selectedMission.reward_na },
+                        locale
+                      )}
                     </NeoButton>
                   </div>
                 ) : null}
@@ -252,41 +265,41 @@ export function PeriodicTableView() {
             {/* Données scientifiques type Wikipédia / Tableau périodique */}
             <dl className="grid grid-cols-2 gap-2.5 rounded-xl border-2 border-zinc-900 bg-white p-4 text-xs">
               <div>
-                <dt className="font-bold text-zinc-500">{t('periodic.atomicMass')}</dt>
+                <dt className="font-bold text-zinc-500">{t('periodic.atomicMass', undefined, locale)}</dt>
                 <dd className="font-mono font-bold text-zinc-900">{selectedAtom.atomic_mass} u</dd>
               </div>
               <div>
-                <dt className="font-bold text-zinc-500">{t('periodic.periodGroup')}</dt>
+                <dt className="font-bold text-zinc-500">{t('periodic.periodGroup', undefined, locale)}</dt>
                 <dd className="font-mono font-bold text-zinc-900">
                   P{selectedAtom.period} / G{selectedAtom.group_num ?? 'f'}
                 </dd>
               </div>
               <div>
-                <dt className="font-bold text-zinc-500">{t('periodic.block')}</dt>
-                <dd className="font-mono font-bold text-zinc-900">Bloc {selectedAtom.block}</dd>
+                <dt className="font-bold text-zinc-500">{t('periodic.block', undefined, locale)}</dt>
+                <dd className="font-mono font-bold text-zinc-900">{selectedAtom.block}</dd>
               </div>
               <div>
-                <dt className="font-bold text-zinc-500">{t('periodic.electronConfig')}</dt>
+                <dt className="font-bold text-zinc-500">{t('periodic.electronConfig', undefined, locale)}</dt>
                 <dd className="font-mono font-bold text-zinc-900">{selectedAtom.electron_config}</dd>
               </div>
               <div>
-                <dt className="font-bold text-zinc-500">{t('periodic.ionization')}</dt>
+                <dt className="font-bold text-zinc-500">{t('periodic.ionization', undefined, locale)}</dt>
                 <dd className="font-mono font-bold text-zinc-900">
                   {selectedAtom.ionization_ev !== null ? `${selectedAtom.ionization_ev} eV` : '—'}
                 </dd>
               </div>
               <div>
-                <dt className="font-bold text-zinc-500">{t('periodic.electronegativity')}</dt>
+                <dt className="font-bold text-zinc-500">{t('periodic.electronegativity', undefined, locale)}</dt>
                 <dd className="font-mono font-bold text-zinc-900">
                   {selectedAtom.electronegativity !== null ? selectedAtom.electronegativity : '—'}
                 </dd>
               </div>
               <div className="col-span-2">
-                <dt className="font-bold text-zinc-500">{t('periodic.valences')}</dt>
+                <dt className="font-bold text-zinc-500">{t('periodic.valences', undefined, locale)}</dt>
                 <dd className="font-mono font-bold text-zinc-900">
                   {selectedAtom.allowed_valences.length > 0
                     ? selectedAtom.allowed_valences.join(', ')
-                    : 'Inerte (gaz noble)'}
+                    : t('periodic.inert', undefined, locale)}
                 </dd>
               </div>
             </dl>
@@ -294,11 +307,13 @@ export function PeriodicTableView() {
             {/* Liste des molécules découvertes contenant cet atome */}
             <div className="space-y-2">
               <h2 className="font-display text-sm font-bold text-zinc-900">
-                {t('periodic.discoveredWith', { symbol: selectedAtom.symbol })} (
+                {t('periodic.discoveredWith', { symbol: selectedAtom.symbol }, locale)} (
                 {discoveredWithSelected.length})
               </h2>
               {discoveredWithSelected.length === 0 ? (
-                <p className="text-xs italic text-zinc-600">{t('periodic.noneDiscoveredWith')}</p>
+                <p className="text-xs italic text-zinc-600">
+                  {t('periodic.noneDiscoveredWith', undefined, locale)}
+                </p>
               ) : (
                 <ul className="flex flex-wrap gap-1.5">
                   {discoveredWithSelected.map((mol) => (
@@ -311,7 +326,8 @@ export function PeriodicTableView() {
                         }}
                         className="rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-1 text-xs font-bold shadow-[2px_2px_0px_#18181b] hover:bg-amber-100"
                       >
-                        {mol.name_fr} (<FormattedFormula formula={mol.formula} charge={mol.charge} />)
+                        {getMoleculeName(mol, locale)} (
+                        <FormattedFormula formula={mol.formula} charge={mol.charge} />)
                       </button>
                     </li>
                   ))}
@@ -331,7 +347,7 @@ export function PeriodicTableView() {
                   }}
                 >
                   <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                  Utiliser {selectedAtom.symbol} au labo
+                  {t('periodic.useInLab', { symbol: selectedAtom.symbol }, locale)}
                 </NeoButton>
               </div>
             )}

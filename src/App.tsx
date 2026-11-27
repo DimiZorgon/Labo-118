@@ -4,7 +4,7 @@ import { MISSIONS } from './data/missions';
 import { MOLECULES, MOLECULE_BY_ID } from './data/molecules';
 import { computeCurrentPeriod, evaluateMissionProgress } from './engine/progression';
 import { isConnectedGraph } from './engine/chemistry';
-import { t } from './i18n';
+import { getMissionText, getMoleculeName, t } from './i18n';
 import { useGameStore } from './store/useGameStore';
 import { FormattedFormula } from './utils/formatFormula';
 import { AtomDock } from './components/lab3d/AtomDock';
@@ -20,16 +20,10 @@ import { MissionsView } from './components/views/MissionsView';
 import { PeriodicTableView } from './components/views/PeriodicTableView';
 import { TopBar } from './components/views/TopBar';
 
-const VIEW_TITLES = {
-  lab: 'Laboratoire 3D | Labo 118 — Alchimie Périodique',
-  periodic: 'Tableau Périodique 118 | Labo 118',
-  codex: 'Codex des Molécules | Labo 118',
-  missions: 'Missions & Badges | Labo 118',
-} as const;
-
 export function App() {
   const activeView = useGameStore((s) => s.activeView);
   const setActiveView = useGameStore((s) => s.setActiveView);
+  const locale = useGameStore((s) => s.locale);
   const nodes = useGameStore((s) => s.nodes);
   const edges = useGameStore((s) => s.edges);
   const charge = useGameStore((s) => s.charge);
@@ -53,8 +47,13 @@ export function App() {
 
   // Mise à jour dynamique du <title> SPA (WCAG 2.4.2)
   useEffect(() => {
-    document.title = VIEW_TITLES[activeView];
-  }, [activeView]);
+    document.title = t(`app.titles.${activeView}`, undefined, locale);
+  }, [activeView, locale]);
+
+  const isDisconnected = useMemo(
+    () => nodes.length > 1 && !isConnectedGraph(nodes, edges),
+    [nodes, edges]
+  );
 
   const matchedMolecule = lastMatchedMoleculeId
     ? MOLECULE_BY_ID.get(lastMatchedMoleculeId) ?? null
@@ -87,20 +86,28 @@ export function App() {
 
   const labBannerText = useMemo(() => {
     if (statusBanner) return statusBanner;
-    if (activeTool === 'move') return t('lab.status.moveHint');
+    if (activeTool === 'move') return t('lab.status.moveHint', undefined, locale);
     if (activeTool === 'link') {
       return linkSourceNodeId
-        ? t('lab.status.linkSelectSecond', { symbol: linkSourceSymbol })
-        : t('lab.status.linkSelectFirst');
+        ? t('lab.status.linkSelectSecond', { symbol: linkSourceSymbol }, locale)
+        : t('lab.status.linkSelectFirst', undefined, locale);
     }
-    if (activeTool === 'erase') return t('lab.status.eraseHint');
+    if (activeTool === 'erase') return t('lab.status.eraseHint', undefined, locale);
     if (nodes.length === 0) {
       return Object.keys(discoveredMolecules).length === 0
-        ? t('lab.status.startHint')
-        : t('lab.status.empty');
+        ? t('lab.status.startHint', undefined, locale)
+        : t('lab.status.empty', undefined, locale);
     }
     return null;
-  }, [statusBanner, activeTool, linkSourceNodeId, linkSourceSymbol, nodes.length, discoveredMolecules]);
+  }, [
+    statusBanner,
+    activeTool,
+    linkSourceNodeId,
+    linkSourceSymbol,
+    nodes.length,
+    discoveredMolecules,
+    locale,
+  ]);
 
   return (
     <div className="notebook-paper flex h-dvh flex-col overflow-hidden text-zinc-900">
@@ -108,7 +115,7 @@ export function App() {
         href="#main-content"
         className="visually-hidden fixed top-2 left-2 z-50 rounded-lg border-2 border-zinc-900 bg-amber-300 px-3 py-1.5 text-xs font-bold shadow-[2px_2px_0px_#18181b]"
       >
-        Aller au contenu principal
+        {t('app.skipToMain', undefined, locale)}
       </a>
 
       <TopBar
@@ -152,20 +159,22 @@ export function App() {
                             charge > 0 ? 'bg-rose-200 text-rose-950' : 'bg-sky-200 text-sky-950'
                           }`}
                         >
-                          {charge > 0 ? 'Cation' : 'Anion'}
+                          {charge > 0
+                            ? t('discovery.cation', undefined, locale)
+                            : t('discovery.anion', undefined, locale)}
                         </span>
                       )}
                       {matchedMolecule ? (
                         <span className="rounded-md border border-zinc-900 bg-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-950">
-                          {matchedMolecule.name_fr}
+                          {getMoleculeName(matchedMolecule, locale)}
                         </span>
-                      ) : nodes.length > 1 && !isConnectedGraph(nodes, edges) ? (
+                      ) : isDisconnected ? (
                         <span className="rounded-md border border-zinc-900 bg-amber-200 px-2 py-0.5 text-xs font-bold text-zinc-900">
-                          Fragments séparés — utilisez Déplacer ou Lier
+                          {t('lab.status.disconnected', undefined, locale)}
                         </span>
                       ) : (
                         <span className="text-xs font-semibold text-zinc-500">
-                          Assemblage libre
+                          {t('lab.status.freeAssembly', undefined, locale)}
                         </span>
                       )}
                     </div>
@@ -187,7 +196,9 @@ export function App() {
 
                 <div className="pointer-events-auto flex flex-col items-end gap-1.5">
                   <span className="rounded-lg border-2 border-zinc-900 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-zinc-700 shadow-[2px_2px_0px_#18181b]">
-                    {difficultyMode === 'strict' ? 'Mode Strict' : 'Mode Simplifié'}
+                    {difficultyMode === 'strict'
+                      ? t('difficulty.strict.short', undefined, locale)
+                      : t('difficulty.simplified.short', undefined, locale)}
                   </span>
 
                   {firstClaimableMission && (
@@ -197,7 +208,13 @@ export function App() {
                       className="neo-btn bg-emerald-300 px-2.5 py-1 text-xs"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Mission prête : {firstClaimableMission.title_fr}</span>
+                      <span>
+                        {t(
+                          'lab.status.missionReady',
+                          { title: getMissionText(firstClaimableMission, locale).title },
+                          locale
+                        )}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -210,7 +227,7 @@ export function App() {
 
               {/* Aide discrète raccourcis desktop */}
               <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 xl:block">
-                1–4 : outils · H : +H · R : recentrer · Ctrl+Z : annuler
+                {t('lab.status.shortcuts', undefined, locale)}
               </p>
             </section>
           </div>
@@ -234,7 +251,7 @@ export function App() {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed right-3 bottom-3 z-40 flex max-w-xs flex-col gap-2"
+        className="pointer-events-none fixed right-3 bottom-24 z-40 flex max-w-xs flex-col gap-2 sm:bottom-4"
       >
         {toasts.map((toast) => (
           <div
@@ -255,7 +272,7 @@ export function App() {
             </div>
             <button
               type="button"
-              aria-label="Fermer la notification"
+              aria-label={t('app.closeToast', undefined, locale)}
               onClick={() => dismissToast(toast.id)}
               className="rounded p-0.5 hover:bg-black/10"
             >

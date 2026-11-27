@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { t } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
 
 interface ModalDialogProps {
   open: boolean;
@@ -29,6 +31,7 @@ export function ModalDialog({
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const locale = useGameStore((s) => s.locale);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -115,7 +118,7 @@ export function ModalDialog({
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            aria-label="Fermer la fenêtre"
+            aria-label={t('app.closeModal', undefined, locale)}
             className="neo-btn h-9 w-9 shrink-0 bg-white p-0 text-zinc-900"
           >
             <X className="h-4 w-4" aria-hidden="true" />

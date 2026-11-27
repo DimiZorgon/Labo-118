@@ -29,6 +29,7 @@ interface TopBarProps {
 export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
   const activeView = useGameStore((s) => s.activeView);
   const setActiveView = useGameStore((s) => s.setActiveView);
+  const locale = useGameStore((s) => s.locale);
   const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
   const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
   const claimedMissions = useGameStore((s) => s.claimedMissions);
@@ -81,10 +82,10 @@ export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
   const dailyDoneToday = completedDailyDates.includes(getTodayIsoDate());
 
   const navItems: { id: ActiveView; label: string; icon: typeof FlaskConical; badge?: number }[] = [
-    { id: 'lab', label: t('nav.lab'), icon: FlaskConical },
-    { id: 'periodic', label: t('nav.periodic'), icon: Grid3x3 },
-    { id: 'codex', label: t('nav.codex'), icon: BookOpen },
-    { id: 'missions', label: t('nav.missions'), icon: Trophy, badge: claimableMissionsCount },
+    { id: 'lab', label: t('nav.lab', undefined, locale), icon: FlaskConical },
+    { id: 'periodic', label: t('nav.periodic', undefined, locale), icon: Grid3x3 },
+    { id: 'codex', label: t('nav.codex', undefined, locale), icon: BookOpen },
+    { id: 'missions', label: t('nav.missions', undefined, locale), icon: Trophy, badge: claimableMissionsCount },
   ];
 
   return (
@@ -110,14 +111,19 @@ export function TopBar({ onOpenSettings, onOpenDaily }: TopBarProps) {
 
           <div className="hidden items-center gap-1.5 text-xs font-bold md:flex">
             <span className="rounded-lg border-2 border-zinc-900 bg-blue-100 px-2 py-1 font-mono">
-              {unlockedAtoms.length}/118 <span className="hidden font-sans font-semibold xl:inline">atomes</span>
+              {unlockedAtoms.length}/118{' '}
+              <span className="hidden font-sans font-semibold xl:inline">
+                {t('nav.atomsUnit', undefined, locale)}
+              </span>
             </span>
             <span className="rounded-lg border-2 border-zinc-900 bg-emerald-100 px-2 py-1 font-mono">
               {Object.keys(discoveredMolecules).length}/{MOLECULES.length}{' '}
-              <span className="hidden font-sans font-semibold xl:inline">molécules</span>
+              <span className="hidden font-sans font-semibold xl:inline">
+                {t('nav.moleculesUnit', undefined, locale)}
+              </span>
             </span>
             <span className="hidden rounded-lg border-2 border-zinc-900 bg-violet-100 px-2 py-1 font-mono lg:inline-flex">
-              Période {currentPeriod}
+              {t('nav.period', { n: currentPeriod }, locale)}
             </span>
           </div>
         </div>

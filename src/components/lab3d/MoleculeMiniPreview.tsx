@@ -3,9 +3,12 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { parseRawMoleculeGraph } from '../../engine/chemistry';
 import { solveMoleculeGeometry3D } from '../../engine/geometry3d';
+import { getMoleculeName, t } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
 import type { GraphNode, MoleculeDefinition } from '../../types/chemistry';
 import { AtomMesh } from './AtomMesh';
 import { BondMesh } from './BondMesh';
+import { WebGLErrorBoundary } from '../ui/WebGLErrorBoundary';
 
 interface MoleculeMiniPreviewProps {
   molecule: MoleculeDefinition;
@@ -16,6 +19,7 @@ export function MoleculeMiniPreview({
   molecule,
   heightClass = 'h-48',
 }: MoleculeMiniPreviewProps) {
+  const locale = useGameStore((s) => s.locale);
   const { nodes, edges, cameraDist } = useMemo(() => {
     const parsed = parseRawMoleculeGraph(molecule.graph_json, molecule.charge);
     const initial: GraphNode[] = parsed.nodes.map((n) => ({
@@ -41,44 +45,46 @@ export function MoleculeMiniPreview({
   return (
     <div
       className={`relative w-full overflow-hidden rounded-xl border-2 border-zinc-900 notebook-paper ${heightClass}`}
-      aria-label={`Aperçu 3D interactif de ${molecule.name_fr}`}
+      aria-label={`3D: ${getMoleculeName(molecule, locale)}`}
     >
-      <Canvas camera={{ position: [0, 1.1, cameraDist], fov: 42 }} dpr={[1, 2]} gl={{ alpha: true, antialias: true }}>
-        <ambientLight intensity={1.2} />
-        <directionalLight position={[5, 8, 6]} intensity={1.1} />
-        <directionalLight position={[-5, -4, -5]} intensity={0.45} />
+      <WebGLErrorBoundary compact>
+        <Canvas camera={{ position: [0, 1.1, cameraDist], fov: 42 }} dpr={[1, 2]} gl={{ alpha: true, antialias: true }}>
+          <ambientLight intensity={1.2} />
+          <directionalLight position={[5, 8, 6]} intensity={1.1} />
+          <directionalLight position={[-5, -4, -5]} intensity={0.45} />
 
-        {nodes.map((n) => (
-          <AtomMesh
-            key={n.id}
-            id={n.id}
-            atomicNumber={n.atomicNumber}
-            symbol={n.symbol}
-            targetPosition={n.position}
-            interactive={false}
-          />
-        ))}
-
-        {edges.map((e) => {
-          const a = nodeMap.get(e.source);
-          const b = nodeMap.get(e.target);
-          if (!a || !b) return null;
-          return (
-            <BondMesh
-              key={e.id}
-              id={e.id}
-              start={a.position}
-              end={b.position}
-              order={e.order}
+          {nodes.map((n) => (
+            <AtomMesh
+              key={n.id}
+              id={n.id}
+              atomicNumber={n.atomicNumber}
+              symbol={n.symbol}
+              targetPosition={n.position}
               interactive={false}
             />
-          );
-        })}
+          ))}
 
-        <OrbitControls autoRotate autoRotateSpeed={1.4} enablePan={false} minDistance={2.2} maxDistance={16} />
-      </Canvas>
+          {edges.map((e) => {
+            const a = nodeMap.get(e.source);
+            const b = nodeMap.get(e.target);
+            if (!a || !b) return null;
+            return (
+              <BondMesh
+                key={e.id}
+                id={e.id}
+                start={a.position}
+                end={b.position}
+                order={e.order}
+                interactive={false}
+              />
+            );
+          })}
+
+          <OrbitControls autoRotate autoRotateSpeed={1.4} enablePan={false} minDistance={2.2} maxDistance={16} />
+        </Canvas>
+      </WebGLErrorBoundary>
       <span className="pointer-events-none absolute right-2 bottom-1.5 rounded bg-white/85 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600">
-        3D · Faire pivoter
+        {t('codex.rotate3d')}
       </span>
     </div>
   );

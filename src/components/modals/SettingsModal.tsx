@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { HardDrive, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Globe, HardDrive, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { ModalDialog } from '../ui/ModalDialog';
 import { NeoButton } from '../ui/NeoButton';
 
 export function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const locale = useGameStore((s) => s.locale);
+  const setLocale = useGameStore((s) => s.setLocale);
   const difficultyMode = useGameStore((s) => s.difficultyMode);
   const setDifficultyMode = useGameStore((s) => s.setDifficultyMode);
   const muted = useGameStore((s) => s.muted);
@@ -20,15 +23,46 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         setConfirmReset(false);
         onClose();
       }}
-      title="Paramètres"
-      subtitle="Difficulté, audio et sauvegarde locale"
+      title={t('settings.title')}
+      subtitle={t('settings.subtitle')}
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-5">
+        {/* Langue / Language */}
+        <section aria-labelledby="settings-lang-heading" className="space-y-2">
+          <h2
+            id="settings-lang-heading"
+            className="flex items-center gap-1.5 font-display text-sm font-bold text-zinc-900"
+          >
+            <Globe className="h-4 w-4 text-blue-600" aria-hidden="true" />
+            <span>{t('settings.languageHeading')}</span>
+          </h2>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              aria-pressed={locale === 'fr'}
+              onClick={() => setLocale('fr')}
+              className="neo-btn py-2 text-xs"
+            >
+              <span>🇫🇷 Français</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={locale === 'en'}
+              onClick={() => setLocale('en')}
+              className="neo-btn py-2 text-xs"
+            >
+              <span>🇬🇧 English</span>
+            </button>
+          </div>
+        </section>
+
+        <hr className="pencil-divider" />
+
         {/* Mode de difficulté (modifiable à tout moment) */}
         <section aria-labelledby="settings-diff-heading" className="space-y-2">
           <h2 id="settings-diff-heading" className="font-display text-sm font-bold text-zinc-900">
-            Mode de difficulté
+            {t('settings.difficultyHeading')}
           </h2>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -37,7 +71,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               onClick={() => setDifficultyMode('simplified')}
               className="neo-btn flex-col py-2.5 text-xs"
             >
-              <span>Découverte (Simplifié)</span>
+              <span>{t('difficulty.simplified.name')}</span>
             </button>
             <button
               type="button"
@@ -45,7 +79,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               onClick={() => setDifficultyMode('strict')}
               className="neo-btn flex-col py-2.5 text-xs"
             >
-              <span>Chimiste (Strict)</span>
+              <span>{t('difficulty.strict.name')}</span>
             </button>
           </div>
         </section>
@@ -59,20 +93,20 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         >
           <div>
             <h2 id="settings-audio-heading" className="font-display text-sm font-bold text-zinc-900">
-              Effets sonores (Web Audio)
+              {t('settings.audioHeading')}
             </h2>
-            <p className="text-xs text-zinc-600">Bruitages synthétisés hors-ligne.</p>
+            <p className="text-xs text-zinc-600">{t('settings.audioDesc')}</p>
           </div>
           <NeoButton size="sm" onClick={toggleMute} aria-pressed={muted}>
             {muted ? (
               <>
                 <VolumeX className="h-4 w-4" aria-hidden="true" />
-                Muet
+                {t('settings.muted')}
               </>
             ) : (
               <>
                 <Volume2 className="h-4 w-4" aria-hidden="true" />
-                Activé
+                {t('settings.enabled')}
               </>
             )}
           </NeoButton>
@@ -84,17 +118,15 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         <section aria-labelledby="settings-storage-heading" className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 id="settings-storage-heading" className="font-display text-sm font-bold text-zinc-900">
-              Sauvegarde navigateur
+              {t('settings.storageHeading')}
             </h2>
             <span className="inline-flex items-center gap-1 rounded-md border border-zinc-900 bg-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-950">
               <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
-              100 % Local
+              {t('settings.storageBadge')}
             </span>
           </div>
           <p className="rounded-xl border-2 border-zinc-900 bg-white p-3 text-xs text-zinc-700">
-            Votre progression (atomes, molécules, missions, Nₐ et défis du jour) est enregistrée
-            automatiquement dans le navigateur (<code className="font-mono">localStorage</code>),
-            100 % hors-ligne et sans compte requis.
+            {t('settings.storageDesc')}
           </p>
         </section>
 
@@ -107,19 +139,19 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         >
           <div>
             <h2 id="settings-reset-heading" className="font-display text-sm font-bold text-rose-800">
-              Réinitialiser la partie locale
+              {t('settings.resetHeading')}
             </h2>
-            <p className="text-xs text-zinc-600">Repart uniquement avec l’Hydrogène (H).</p>
+            <p className="text-xs text-zinc-600">{t('settings.resetDesc')}</p>
           </div>
           {!confirmReset ? (
             <NeoButton variant="rose" size="sm" onClick={() => setConfirmReset(true)}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Réinitialiser
+              {t('settings.resetBtn')}
             </NeoButton>
           ) : (
             <div className="flex items-center gap-2">
               <NeoButton size="sm" onClick={() => setConfirmReset(false)}>
-                Annuler
+                {t('settings.cancel')}
               </NeoButton>
               <NeoButton
                 variant="rose"
@@ -130,7 +162,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                   onClose();
                 }}
               >
-                Confirmer l’effacement
+                {t('settings.confirmReset')}
               </NeoButton>
             </div>
           )}

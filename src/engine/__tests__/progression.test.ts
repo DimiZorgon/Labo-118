@@ -73,6 +73,14 @@ describe('Progression Engine — Daily Molecule, Hints & Passive Nₐ', () => {
     expect(ethanolTiers[2].content).toContain('C — C — O');
     expect(etherTiers[2].content).toContain('C — O — C');
 
+    // English hint tiers produce localized starting atom, recipe, and assembly guide
+    const ethanolEn = buildHintTiers('ethanol', MOLECULES, 'en');
+    expect(ethanolEn.length).toBe(3);
+    expect(ethanolEn[0].label).toBe('Starting clue');
+    expect(ethanolEn[0].content).toContain('Carbon (C)');
+    expect(ethanolEn[1].content).toContain('2× C');
+    expect(ethanolEn[2].content).toContain('C — C — O');
+
     // Once H2 is discovered and only H is unlocked, returns null
     expect(pickHintTargetMolecule(new Set([1]), new Set(['h2']), 1)).toBeNull();
   });

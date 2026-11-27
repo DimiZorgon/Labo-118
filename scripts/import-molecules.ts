@@ -420,10 +420,21 @@ async function runCli(): Promise<void> {
   }
 
   const absInput = path.resolve(process.cwd(), inputPath);
-  const rawText = fs.readFileSync(absInput, 'utf8');
-  const parsed: ImportRawMolecule[] = absInput.toLowerCase().endsWith('.csv')
-    ? parseMoleculesCsv(rawText)
-    : (JSON.parse(rawText) as ImportRawMolecule[]);
+  let parsed: ImportRawMolecule[];
+  try {
+    const rawText = fs.readFileSync(absInput, 'utf8');
+    parsed = absInput.toLowerCase().endsWith('.csv')
+      ? parseMoleculesCsv(rawText)
+      : (JSON.parse(rawText) as ImportRawMolecule[]);
+    if (!Array.isArray(parsed)) {
+      throw new Error('Le fichier doit contenir un tableau JSON ou un CSV valide.');
+    }
+  } catch (err) {
+    console.error(
+      `Erreur de lecture/parsing sur ${absInput} : ${err instanceof Error ? err.message : String(err)}`
+    );
+    process.exit(1);
+  }
   const maxAtoms = maxAtomsArg ? Number(maxAtomsArg.split('=')[1]) : 35;
 
   const result = processImportBatch(parsed, {
@@ -443,8 +454,15 @@ async function runCli(): Promise<void> {
 
   if (outJsonArg) {
     const outPath = path.resolve(process.cwd(), outJsonArg.split('=')[1]);
-    fs.writeFileSync(outPath, JSON.stringify(result.accepted, null, 2), 'utf8');
-    console.log(`Catalogue JSON validé écrit dans : ${outPath}`);
+    try {
+      fs.writeFileSync(outPath, JSON.stringify(result.accepted, null, 2), 'utf8');
+      console.log(`Catalogue JSON validé écrit dans : ${outPath}`);
+    } catch (err) {
+      console.error(
+        `Erreur d’écriture sur ${outPath} : ${err instanceof Error ? err.message : String(err)}`
+      );
+      process.exit(1);
+    }
   }
 }
 

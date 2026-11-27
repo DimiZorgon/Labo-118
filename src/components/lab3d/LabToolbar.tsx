@@ -29,6 +29,7 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
   const history = useGameStore((s) => s.history);
   const charge = useGameStore((s) => s.charge);
   const muted = useGameStore((s) => s.muted);
+  const locale = useGameStore((s) => s.locale);
   const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
 
   const fillHydrogens = useGameStore((s) => s.fillHydrogens);
@@ -47,13 +48,14 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
   // Global keyboard shortcuts (Ctrl+Z undo, 1-4 tools, H fill H, R recenter)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();
-        setLiveStatus('Dernière action annulée.');
+        setLiveStatus(t('lab.tools.undo', undefined, locale));
         return;
       }
 
@@ -64,15 +66,15 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
       else if (e.key === '4') setActiveTool('erase');
       else if (e.key.toLowerCase() === 'h' && nodes.length > 0) {
         const added = fillHydrogens();
-        if (added > 0) setLiveStatus(`${added} hydrogène(s) ajouté(s).`);
+        if (added > 0) setLiveStatus(`+${added} H`);
       } else if (e.key.toLowerCase() === 'r') {
         triggerCameraRecenter();
-        setLiveStatus('Vue 3D recentrée.');
+        setLiveStatus(t('lab.tools.recenter', undefined, locale));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, setActiveTool, fillHydrogens, triggerCameraRecenter, nodes.length]);
+  }, [undo, setActiveTool, fillHydrogens, triggerCameraRecenter, nodes.length, locale]);
 
   const canUndo = history.length > 0;
   const hasNodes = nodes.length > 0;
@@ -207,8 +209,8 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
             <button
               type="button"
               aria-disabled="true"
-              aria-label={t('lab.tools.chargeLocked')}
-              title="Électrons / Ions débloqués en Période 3 (Badge Néon)"
+              aria-label={t('lab.tools.chargeLocked', undefined, locale)}
+              title={t('lab.tools.chargeLocked', undefined, locale)}
               onClick={() => {}}
               className="neo-btn bg-zinc-100 px-2.5 py-1 text-xs text-zinc-500"
             >
@@ -220,8 +222,8 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
               <button
                 type="button"
                 aria-disabled={charge >= 4}
-                aria-label="Retirer un électron (charge +1, cation)"
-                title="Retirer 1 électron (−e⁻ → charge +1, cation)"
+                aria-label={t('lab.tools.removeElectron', undefined, locale)}
+                title={t('lab.tools.removeElectron', undefined, locale)}
                 onClick={() => {
                   if (charge >= 4) return;
                   setCharge(1);
@@ -237,16 +239,12 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
               <button
                 type="button"
                 aria-disabled={charge === 0}
-                aria-label="Réinitialiser la charge à neutre (0)"
-                title={
-                  charge === 0
-                    ? 'Molécule neutre (charge 0)'
-                    : `Charge actuelle : ${charge > 0 ? `+${charge}` : charge} — cliquer pour remettre à neutre`
-                }
+                aria-label={t('lab.tools.resetCharge', undefined, locale)}
+                title={t('lab.tools.resetCharge', undefined, locale)}
                 onClick={() => {
                   if (charge === 0) return;
                   resetCharge();
-                  setLiveStatus('Charge réinitialisée à neutre.');
+                  setLiveStatus(t('lab.tools.neutral', undefined, locale));
                 }}
                 className={`neo-btn min-w-[4.25rem] px-2 py-1 font-mono text-xs font-bold ${
                   charge > 0
@@ -257,7 +255,7 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
                 }`}
               >
                 {charge === 0 ? (
-                  <span>Neutre</span>
+                  <span>{t('lab.tools.neutral', undefined, locale)}</span>
                 ) : charge > 0 ? (
                   <span>
                     +{charge} <span className="text-[10px] opacity-75">(−{charge}e⁻)</span>
@@ -273,8 +271,8 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
               <button
                 type="button"
                 aria-disabled={charge <= -4}
-                aria-label="Ajouter un électron (charge −1, anion)"
-                title="Ajouter 1 électron (+e⁻ → charge −1, anion)"
+                aria-label={t('lab.tools.addElectron', undefined, locale)}
+                title={t('lab.tools.addElectron', undefined, locale)}
                 onClick={() => {
                   if (charge <= -4) return;
                   setCharge(-1);

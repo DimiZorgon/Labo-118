@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ACHIEVEMENTS } from '../../data/achievements';
+import { MISSIONS } from '../../data/missions';
+import { getAchievementText, getMissionText, t } from '../../i18n';
 import { useGameStore } from '../useGameStore';
 
 describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
   beforeEach(() => {
+    useGameStore.getState().setLocale('fr');
     useGameStore.getState().resetAllProgress();
   });
 
@@ -156,5 +160,24 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
 
     expect(useGameStore.getState().fillHydrogens()).toBe(6);
     expect(useGameStore.getState().discoveredMolecules['cyclohexane']).toBeDefined();
+  });
+
+  it('switches locale between French and English and translates UI, missions, and achievements', () => {
+    expect(useGameStore.getState().locale).toBe('fr');
+    expect(t('nav.lab')).toBe('Laboratoire');
+
+    useGameStore.getState().setLocale('en');
+    expect(useGameStore.getState().locale).toBe('en');
+    expect(t('nav.lab')).toBe('Lab');
+    expect(t('lab.tools.neutral')).toBe('Neutral');
+
+    const gateP1 = MISSIONS.find((m) => m.id === 'gate-p1')!;
+    const missionEn = getMissionText(gateP1, 'en');
+    expect(missionEn.title).toContain('Helium');
+    expect(missionEn.description).toContain('Helium (He)');
+
+    const achFirst = ACHIEVEMENTS.find((a) => a.code === 'first_breath')!;
+    const achEn = getAchievementText(achFirst, 'en');
+    expect(achEn.title).toBe('First Breath');
   });
 });

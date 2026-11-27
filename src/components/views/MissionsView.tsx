@@ -5,7 +5,7 @@ import { ACHIEVEMENTS } from '../../data/achievements';
 import { MISSIONS } from '../../data/missions';
 import { MOLECULES } from '../../data/molecules';
 import { computeCurrentPeriod, evaluateMissionProgress } from '../../engine/progression';
-import { t } from '../../i18n';
+import { getAchievementText, getAtomName, getMissionText, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { getContrastTextColor } from '../../utils/colorContrast';
 import { NeoButton } from '../ui/NeoButton';
@@ -16,6 +16,7 @@ export function MissionsView() {
   const claimedMissions = useGameStore((s) => s.claimedMissions);
   const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
   const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const locale = useGameStore((s) => s.locale);
   const claimMission = useGameStore((s) => s.claimMission);
 
   const [showClaimed, setShowClaimed] = useState(false);
@@ -90,86 +91,97 @@ export function MissionsView() {
             {t('missions.title')}
           </h1>
           <p className="text-sm font-semibold text-zinc-700">
-            Période actuelle : <strong>Période {currentPeriod}</strong> · {claimedMissions.length}{' '}
-            / {MISSIONS.length} missions accomplies
+            {t(
+              'missions.subtitle',
+              { period: currentPeriod, claimed: claimedMissions.length, total: MISSIONS.length },
+              locale
+            )}
           </p>
         </div>
 
         <NeoButton size="sm" onClick={() => setShowClaimed((v) => !v)}>
           {showClaimed
-            ? `Masquer les missions terminées (${claimedList.length})`
-            : `Voir les missions terminées (${claimedList.length})`}
+            ? t('missions.hideClaimed', { count: claimedList.length }, locale)
+            : t('missions.showClaimed', { count: claimedList.length }, locale)}
         </NeoButton>
       </div>
 
       {/* Mission de palier Gaz Noble mise en avant */}
-      {activeGate && (
-        <section aria-labelledby="active-gate-heading">
-          <div className="neo-card bg-gradient-to-r from-violet-100 via-amber-100 to-emerald-100 p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-zinc-900 bg-violet-600 px-2.5 py-0.5 font-mono text-xs font-extrabold text-white">
-                  <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('missions.periodGateBadge', { period: activeGate.mission.required_period })}
-                </span>
-                <h2
-                  id="active-gate-heading"
-                  className="font-display text-xl font-bold text-zinc-900"
-                >
-                  {activeGate.mission.title_fr}
-                </h2>
-                <p className="max-w-2xl text-sm text-zinc-800">
-                  {activeGate.mission.description_fr}
-                </p>
-              </div>
-
-              <div className="flex flex-col items-end gap-2">
-                {activeGate.mission.reward_atomic_number && (
-                  <span className="rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-1 font-mono text-xs font-bold">
-                    {t('missions.unlocksAtom', {
-                      symbol: ATOM_BY_Z.get(activeGate.mission.reward_atomic_number)?.symbol ?? '',
-                      name: ATOM_BY_Z.get(activeGate.mission.reward_atomic_number)?.name_fr ?? '',
-                    })}
+      {activeGate && (() => {
+        const gateText = getMissionText(activeGate.mission, locale);
+        const gateAtom = activeGate.mission.reward_atomic_number
+          ? ATOM_BY_Z.get(activeGate.mission.reward_atomic_number)
+          : undefined;
+        return (
+          <section aria-labelledby="active-gate-heading">
+            <div className="neo-card bg-gradient-to-r from-violet-100 via-amber-100 to-emerald-100 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-zinc-900 bg-violet-600 px-2.5 py-0.5 font-mono text-xs font-extrabold text-white">
+                    <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t(
+                      'missions.periodGateBadge',
+                      { period: activeGate.mission.required_period },
+                      locale
+                    )}
                   </span>
-                )}
-                {activeGate.isClaimable ? (
-                  <NeoButton
-                    variant="emerald"
-                    onClick={() => claimMission(activeGate.mission.id)}
+                  <h2
+                    id="active-gate-heading"
+                    className="font-display text-xl font-bold text-zinc-900"
                   >
-                    <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    {t('missions.claim')} (+{activeGate.mission.reward_na} Nₐ)
-                  </NeoButton>
-                ) : (
-                  <span className="rounded-lg border-2 border-zinc-900 bg-white px-3 py-1.5 font-mono text-sm font-extrabold">
-                    {Math.min(activeGate.progress, activeGate.target)} / {activeGate.target}
-                  </span>
-                )}
+                    {gateText.title}
+                  </h2>
+                  <p className="max-w-2xl text-sm text-zinc-800">{gateText.description}</p>
+                </div>
+
+                <div className="flex flex-col items-end gap-2">
+                  {gateAtom && (
+                    <span className="rounded-lg border-2 border-zinc-900 bg-white px-2.5 py-1 font-mono text-xs font-bold">
+                      {t(
+                        'missions.unlocksAtom',
+                        { symbol: gateAtom.symbol, name: getAtomName(gateAtom, locale) },
+                        locale
+                      )}
+                    </span>
+                  )}
+                  {activeGate.isClaimable ? (
+                    <NeoButton
+                      variant="emerald"
+                      onClick={() => claimMission(activeGate.mission.id)}
+                    >
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      {t('missions.claim', undefined, locale)} (+{activeGate.mission.reward_na} Nₐ)
+                    </NeoButton>
+                  ) : (
+                    <span className="rounded-lg border-2 border-zinc-900 bg-white px-3 py-1.5 font-mono text-sm font-extrabold">
+                      {Math.min(activeGate.progress, activeGate.target)} / {activeGate.target}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 h-3.5 w-full overflow-hidden rounded-full border-2 border-zinc-900 bg-white">
+                <div
+                  className="h-full bg-violet-500 transition-all"
+                  style={{
+                    width: `${Math.min(100, (activeGate.progress / Math.max(1, activeGate.target)) * 100)}%`,
+                  }}
+                />
               </div>
             </div>
-
-            <div className="mt-4 h-3.5 w-full overflow-hidden rounded-full border-2 border-zinc-900 bg-white">
-              <div
-                className="h-full bg-violet-500 transition-all"
-                style={{
-                  width: `${Math.min(100, (activeGate.progress / Math.max(1, activeGate.target)) * 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-        </section>
-      )}
+          </section>
+        );
+      })()}
 
       {/* Missions actives de déblocage d'éléments */}
       <section aria-labelledby="active-missions-heading" className="space-y-3">
         <h2 id="active-missions-heading" className="font-display text-lg font-bold text-zinc-900">
-          Missions actives ({activeRegularMissions.length})
+          {t('missions.activeHeading', { count: activeRegularMissions.length }, locale)}
         </h2>
 
         {activeRegularMissions.length === 0 ? (
           <div className="neo-card bg-emerald-50 p-5 text-sm font-bold text-emerald-950">
-            Toutes les missions de la période actuelle sont réclamées ! Validez le palier Gaz Noble
-            ci-dessus pour ouvrir la période suivante.
+            {t('missions.allPeriodClaimed', undefined, locale)}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -178,6 +190,7 @@ export function MissionsView() {
                 item.mission.reward_atomic_number !== null
                   ? ATOM_BY_Z.get(item.mission.reward_atomic_number)
                   : null;
+              const missionText = getMissionText(item.mission, locale);
               const pct = Math.min(100, (item.progress / Math.max(1, item.target)) * 100);
               return (
                 <article
@@ -194,14 +207,18 @@ export function MissionsView() {
                         </span>
                         {rewardAtom && (
                           <span className="rounded border border-zinc-900 bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold">
-                            Débloque {rewardAtom.symbol} ({rewardAtom.name_fr})
+                            {t(
+                              'missions.unlocksAtom',
+                              { symbol: rewardAtom.symbol, name: getAtomName(rewardAtom, locale) },
+                              locale
+                            )}
                           </span>
                         )}
                       </div>
                       <h3 className="mt-1 font-display text-base font-bold text-zinc-900">
-                        {item.mission.title_fr}
+                        {missionText.title}
                       </h3>
-                      <p className="mt-0.5 text-xs text-zinc-700">{item.mission.description_fr}</p>
+                      <p className="mt-0.5 text-xs text-zinc-700">{missionText.description}</p>
                     </div>
 
                     {rewardAtom && (
@@ -257,7 +274,7 @@ export function MissionsView() {
       {showClaimed && claimedList.length > 0 && (
         <section aria-labelledby="claimed-missions-heading" className="space-y-2">
           <h2 id="claimed-missions-heading" className="font-display text-base font-bold text-zinc-700">
-            Missions accomplies ({claimedList.length})
+            {t('missions.claimedHeading', { count: claimedList.length }, locale)}
           </h2>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {claimedList.map((item) => {
@@ -270,7 +287,9 @@ export function MissionsView() {
                   className="flex items-center gap-2 rounded-xl border-2 border-zinc-900 bg-zinc-50 px-3 py-2 text-xs"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                  <span className="truncate font-bold text-zinc-800">{item.mission.title_fr}</span>
+                  <span className="truncate font-bold text-zinc-800">
+                    {getMissionText(item.mission, locale).title}
+                  </span>
                   {rewardAtom && (
                     <span className="ml-auto shrink-0 rounded border border-zinc-900 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold">
                       {rewardAtom.symbol}
@@ -288,7 +307,7 @@ export function MissionsView() {
       {/* 7 Badges des Gaz Nobles */}
       <section aria-labelledby="noble-badges-heading" className="space-y-3">
         <h2 id="noble-badges-heading" className="font-display text-lg font-bold text-zinc-900">
-          {t('missions.nobleBadgesTitle')}
+          {t('missions.nobleBadgesTitle', undefined, locale)}
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {nobleBadges.map((badge, idx) => {
@@ -315,10 +334,10 @@ export function MissionsView() {
                   {earned ? atom.symbol : <Lock className="h-4 w-4 text-zinc-600" aria-hidden="true" />}
                 </div>
                 <span className="mt-2 font-display text-xs font-bold text-zinc-900">
-                  {atom.name_fr}
+                  {getAtomName(atom, locale)}
                 </span>
                 <span className="font-mono text-[10px] font-semibold text-zinc-600">
-                  Période {period}
+                  {t('nav.period', { n: period }, locale)}
                 </span>
               </div>
             );
@@ -329,11 +348,16 @@ export function MissionsView() {
       {/* Succès d'avancement */}
       <section aria-labelledby="achievements-heading" className="space-y-3">
         <h2 id="achievements-heading" className="font-display text-lg font-bold text-zinc-900">
-          Succès du laboratoire ({unlockedAchievements.length}/{ACHIEVEMENTS.length})
+          {t(
+            'missions.achievementsHeading',
+            { unlocked: unlockedAchievements.length, total: ACHIEVEMENTS.length },
+            locale
+          )}
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {standardAchievements.map((ach) => {
             const earned = unlockedAchievements.includes(ach.id);
+            const achText = getAchievementText(ach, locale);
             return (
               <div
                 key={ach.id}
@@ -354,9 +378,9 @@ export function MissionsView() {
                   </span>
                 </div>
                 <h3 className="mt-2 font-display text-sm font-bold text-zinc-900">
-                  {ach.title_fr}
+                  {achText.title}
                 </h3>
-                <p className="mt-0.5 text-xs text-zinc-600">{ach.description_fr}</p>
+                <p className="mt-0.5 text-xs text-zinc-600">{achText.description}</p>
               </div>
             );
           })}

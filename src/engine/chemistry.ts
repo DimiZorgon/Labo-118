@@ -1193,7 +1193,7 @@ export function saturateWithHydrogens(
     const count = extraH.get(parent.id) ?? 0;
     for (let k = 0; k < count; k++) {
       const hId = idFactory();
-      const angle = (k / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.4;
+      const angle = (k / Math.max(1, count)) * Math.PI * 2 + (parent.atomicNumber % 5) * 0.17;
       const elev = (k % 2 === 0 ? 1 : -1) * 0.5;
       const hNode: GraphNode = {
         id: hId,

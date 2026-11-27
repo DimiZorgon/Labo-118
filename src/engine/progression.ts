@@ -1,5 +1,6 @@
 import { ATOM_BY_Z, NOBLE_GAS_BY_PERIOD } from '../data/atoms';
 import { MOLECULES, MOLECULE_BY_ID } from '../data/molecules';
+import type { LocaleCode } from '../i18n';
 import { parseRawMoleculeGraph, type SimpleEdge, type SimpleNode } from './chemistry';
 import type {
   AchievementDefinition,
@@ -334,11 +335,17 @@ function findSmallestRingSize(nodes: SimpleNode[], edges: SimpleEdge[]): number 
   return best === Infinity ? 0 : best;
 }
 
-function formatElectronInstruction(charge: number): string {
+function formatElectronInstruction(charge: number, locale: LocaleCode): string {
   if (charge === 0) return '';
   const abs = Math.abs(charge);
   const plural = abs > 1 ? 's' : '';
   const chargeTxt = abs === 1 ? (charge > 0 ? '+1' : '−1') : charge > 0 ? `+${abs}` : `${abs}−`;
+  if (locale === 'en') {
+    if (charge < 0) {
+      return `add ${abs} electron${plural} (+${abs} e⁻) for a ${chargeTxt} charge`;
+    }
+    return `remove ${abs} electron${plural} (−${abs} e⁻) for a ${chargeTxt} charge`;
+  }
   if (charge < 0) {
     return `ajoutez ${abs} électron${plural} (+${abs} e⁻) pour obtenir la charge ${chargeTxt}`;
   }
@@ -349,10 +356,18 @@ function describeHeavyBackbone(
   heavyNodes: SimpleNode[],
   heavyEdges: SimpleEdge[],
   startNode: SimpleNode,
-  ringSize: number
+  ringSize: number,
+  locale: LocaleCode
 ): string {
-  if (heavyNodes.length === 0) return '2 atomes H liés directement (H–H)';
-  if (heavyNodes.length === 1) return `1 seul atome central (${startNode.symbol})`;
+  const isEn = locale === 'en';
+  if (heavyNodes.length === 0) {
+    return isEn ? '2 H atoms bonded directly (H–H)' : '2 atomes H liés directement (H–H)';
+  }
+  if (heavyNodes.length === 1) {
+    return isEn
+      ? `1 central atom (${startNode.symbol})`
+      : `1 seul atome central (${startNode.symbol})`;
+  }
 
   const idToIdx = new Map<string, number>();
   heavyNodes.forEach((n, i) => idToIdx.set(n.id, i));
@@ -372,7 +387,9 @@ function describeHeavyBackbone(
     const summary = Array.from(counts.entries())
       .map(([sym, c]) => (c > 1 ? `${c}× ${sym}` : sym))
       .join(' + ');
-    return `cycle à ${ringSize} chaînons (ossature lourde : ${summary})`;
+    return isEn
+      ? `${ringSize}-membered ring (heavy skeleton: ${summary})`
+      : `cycle à ${ringSize} chaînons (ossature lourde : ${summary})`;
   }
 
   // Try to trace a simple linear heavy chain if max heavy degree <= 2
@@ -389,7 +406,7 @@ function describeHeavyBackbone(
         cur = adj[cur].find((nb) => !visited.has(nb));
       }
       if (chain.length === heavyNodes.length) {
-        return `chaîne ${chain.join(' — ')}`;
+        return isEn ? `chain ${chain.join(' — ')}` : `chaîne ${chain.join(' — ')}`;
       }
     }
   }
@@ -404,15 +421,19 @@ function describeHeavyBackbone(
   const neighStr = Array.from(neighCounts.entries())
     .map(([sym, c]) => (c > 1 ? `${c}× ${sym}` : sym))
     .join(', ');
-  return `atome central ${startNode.symbol} relié directement à ${neighStr} (${heavyNodes.length} atomes lourds au total)`;
+  return isEn
+    ? `central ${startNode.symbol} bonded directly to ${neighStr} (${heavyNodes.length} heavy atoms total)`
+    : `atome central ${startNode.symbol} relié directement à ${neighStr} (${heavyNodes.length} atomes lourds au total)`;
 }
 
 export function buildHintTiers(
   moleculeId: string,
-  catalog: MoleculeDefinition[] = MOLECULES
+  catalog: MoleculeDefinition[] = MOLECULES,
+  locale: LocaleCode = 'fr'
 ): HintLevelInfo[] {
   const mol = catalog.find((m) => m.id === moleculeId) ?? MOLECULE_BY_ID.get(moleculeId);
   if (!mol) return [];
+  const isEn = locale === 'en';
 
   const { nodes, edges } = parseRawMoleculeGraph(mol.graph_json, mol.charge);
   const heavyNodes = nodes.filter((n) => n.atomicNumber !== 1);
@@ -449,7 +470,9 @@ export function buildHintTiers(
     })[0];
 
   const startAtom = ATOM_BY_Z.get(startNode.atomicNumber);
-  const startLabel = startAtom ? `${startAtom.name_fr} (${startAtom.symbol})` : startNode.symbol;
+  const startLabel = startAtom
+    ? `${isEn ? startAtom.name_en : startAtom.name_fr} (${startAtom.symbol})`
+    : startNode.symbol;
   const ringSize = mol.has_ring ? findSmallestRingSize(heavyNodes, heavyEdges) : 0;
 
   // Exact recipe counts: heavy atoms sorted by count desc, then H at the end
@@ -476,39 +499,63 @@ export function buildHintTiers(
     .map(([sym, c]) => `${c}× ${sym}`)
     .join(', ');
 
-  const electronNote = formatElectronInstruction(mol.charge);
-  const backbone = describeHeavyBackbone(heavyNodes, heavyEdges, startNode, ringSize);
+  const electronNote = formatElectronInstruction(mol.charge, locale);
+  const backbone = describeHeavyBackbone(heavyNodes, heavyEdges, startNode, ringSize, locale);
   const hasH = (mol.atom_composition[1] ?? 0) > 0;
+  const molName = isEn ? mol.name_en : mol.name_fr;
 
-  const tier1Parts = [
-    `Commencez par poser un atome de ${startLabel}.`,
-    ringSize > 0
-      ? `Forme un cycle à ${ringSize} atomes.`
-      : heavyNodes.length > 1
-        ? `Comporte ${heavyNodes.length} atomes lourds (hors H).`
-        : '1 seul atome central.',
-    electronNote ? `Ion : ${electronNote}.` : '',
-    `Famille : ${mol.academic_info_json.chemical_family}.`,
-  ].filter(Boolean);
+  const tier1Parts = isEn
+    ? [
+        `Start by placing a ${startLabel} atom.`,
+        ringSize > 0
+          ? `Forms a ${ringSize}-atom ring.`
+          : heavyNodes.length > 1
+            ? `Contains ${heavyNodes.length} heavy atoms (excluding H).`
+            : '1 central atom.',
+        electronNote ? `Ion: ${electronNote}.` : '',
+      ].filter(Boolean)
+    : [
+        `Commencez par poser un atome de ${startLabel}.`,
+        ringSize > 0
+          ? `Forme un cycle à ${ringSize} atomes.`
+          : heavyNodes.length > 1
+            ? `Comporte ${heavyNodes.length} atomes lourds (hors H).`
+            : '1 seul atome central.',
+        electronNote ? `Ion : ${electronNote}.` : '',
+        `Famille : ${mol.academic_info_json.chemical_family}.`,
+      ].filter(Boolean);
 
-  const tier2Parts = [
-    `Recette exacte : ${recipeParts.join(', ')}.`,
-    `L’atome de départ ${startNode.symbol} est relié à : ${startNeighSummary}.`,
-    electronNote ? `Charge : ${electronNote}.` : '',
-  ].filter(Boolean);
+  const tier2Parts = isEn
+    ? [
+        `Exact recipe: ${recipeParts.join(', ')}.`,
+        `Starting atom ${startNode.symbol} is bonded to: ${startNeighSummary}.`,
+        electronNote ? `Charge: ${electronNote}.` : '',
+      ].filter(Boolean)
+    : [
+        `Recette exacte : ${recipeParts.join(', ')}.`,
+        `L’atome de départ ${startNode.symbol} est relié à : ${startNeighSummary}.`,
+        electronNote ? `Charge : ${electronNote}.` : '',
+      ].filter(Boolean);
 
-  const tier3Parts = [
-    `${mol.name_fr} (${mol.formula}) — ${backbone}.`,
-    hasH && heavyNodes.length > 0
-      ? `Astuce : assemblez uniquement le squelette lourd puis cliquez sur « Compléter les H » !`
-      : '',
-  ].filter(Boolean);
+  const tier3Parts = isEn
+    ? [
+        `${molName} (${mol.formula}) — ${backbone}.`,
+        hasH && heavyNodes.length > 0
+          ? `Tip: assemble just the heavy skeleton then click « Fill H »!`
+          : '',
+      ].filter(Boolean)
+    : [
+        `${molName} (${mol.formula}) — ${backbone}.`,
+        hasH && heavyNodes.length > 0
+          ? `Astuce : assemblez uniquement le squelette lourd puis cliquez sur « Compléter les H » !`
+          : '',
+      ].filter(Boolean);
 
   return [
     {
       level: 1,
       cost: HINT_COSTS[1],
-      label: 'Piste de départ',
+      label: isEn ? 'Starting clue' : 'Piste de départ',
       content: tier1Parts.join(' '),
       startAtomZ: startNode.atomicNumber,
       startAtomSymbol: startNode.symbol,
@@ -516,13 +563,13 @@ export function buildHintTiers(
     {
       level: 2,
       cost: HINT_COSTS[2],
-      label: 'Recette exacte',
+      label: isEn ? 'Exact recipe' : 'Recette exacte',
       content: tier2Parts.join(' '),
     },
     {
       level: 3,
       cost: HINT_COSTS[3],
-      label: 'Plan de montage',
+      label: isEn ? 'Assembly guide' : 'Plan de montage',
       content: tier3Parts.join(' '),
     },
   ];

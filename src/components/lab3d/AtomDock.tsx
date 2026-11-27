@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { ATOM_BY_Z, FAMILY_COLORS } from '../../data/atoms';
-import { t } from '../../i18n';
+import { getAtomName, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { AtomElement, ElementFamily } from '../../types/chemistry';
 import { getContrastTextColor } from '../../utils/colorContrast';
@@ -14,6 +14,7 @@ export function AtomDock({ onDragAtomChange }: AtomDockProps) {
   const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
   const selectedAtomZ = useGameStore((s) => s.selectedAtomZ);
   const activeTool = useGameStore((s) => s.activeTool);
+  const locale = useGameStore((s) => s.locale);
   const setSelectedAtomZ = useGameStore((s) => s.setSelectedAtomZ);
 
   const [query, setQuery] = useState('');
@@ -48,6 +49,7 @@ export function AtomDock({ onDragAtomChange }: AtomDockProps) {
       return (
         a.symbol.toLowerCase().includes(q) ||
         a.name_fr.toLowerCase().includes(q) ||
+        a.name_en.toLowerCase().includes(q) ||
         String(a.atomic_number) === q
       );
     });
@@ -162,10 +164,8 @@ export function AtomDock({ onDragAtomChange }: AtomDockProps) {
                 onDragEnd={() => onDragAtomChange(null)}
                 onClick={() => setSelectedAtomZ(atom.atomic_number)}
                 aria-pressed={isSelected}
-                aria-label={`${atom.name_fr} (${atom.symbol}), numéro atomique ${atom.atomic_number}${
-                  atom.is_noble_gas ? ', gaz noble inerte' : ''
-                }`}
-                title={`${atom.name_fr} (Z=${atom.atomic_number}) · Valence max ${atom.max_valence}`}
+                aria-label={`${getAtomName(atom, locale)} (${atom.symbol}), Z=${atom.atomic_number}`}
+                title={`${getAtomName(atom, locale)} (Z=${atom.atomic_number})`}
                 style={{
                   backgroundColor: isSelected ? '#18181b' : fam.bg,
                   color: isSelected ? '#ffffff' : '#18181b',
@@ -189,7 +189,7 @@ export function AtomDock({ onDragAtomChange }: AtomDockProps) {
                   {atom.symbol}
                 </span>
                 <span className="max-w-full truncate text-[10px] font-bold leading-tight">
-                  {atom.name_fr}
+                  {getAtomName(atom, locale)}
                 </span>
               </button>
             );

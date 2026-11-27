@@ -37,6 +37,13 @@ import type {
   UserDiscoveryRecord,
   WorkbenchSnapshot,
 } from '../types/chemistry';
+import {
+  getAchievementText,
+  getAtomName,
+  setLocale as setI18nLocale,
+  t,
+  type LocaleCode,
+} from '../i18n';
 import { soundEngine } from '../utils/soundEngine';
 
 let nextUid = 1;
@@ -47,24 +54,36 @@ function genId(prefix: string): string {
 const memoryMap = new Map<string, string>();
 const safeStorage: StateStorage = {
   getItem: (name) => {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage.getItem(name);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem(name);
+      }
+    } catch {
+      // Fallback to in-memory storage (private browsing / restricted storage)
     }
     return memoryMap.get(name) ?? null;
   },
   setItem: (name, value) => {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(name, value);
-    } else {
-      memoryMap.set(name, value);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(name, value);
+        return;
+      }
+    } catch {
+      // Fallback on QuotaExceededError / SecurityError
     }
+    memoryMap.set(name, value);
   },
   removeItem: (name) => {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.removeItem(name);
-    } else {
-      memoryMap.delete(name);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(name);
+        return;
+      }
+    } catch {
+      // Fallback
     }
+    memoryMap.delete(name);
   },
 };
 
@@ -86,6 +105,7 @@ interface GameState {
   activeView: ActiveView;
   hasChosenDifficulty: boolean;
   difficultyMode: DifficultyMode;
+  locale: LocaleCode;
   muted: boolean;
 
   // 3D Workbench state
@@ -121,6 +141,7 @@ interface GameState {
   setActiveView: (view: ActiveView) => void;
   chooseDifficulty: (mode: DifficultyMode) => void;
   setDifficultyMode: (mode: DifficultyMode) => void;
+  setLocale: (locale: LocaleCode) => void;
   toggleMute: () => void;
   dismissDiscovery: () => void;
   dismissToast: (id: string) => void;
@@ -206,8 +227,9 @@ export const useGameStore = create<GameState>()(
           for (const id of newlyUnlockedAch) {
             const def = ACHIEVEMENTS.find((a) => a.id === id);
             if (def) {
+              const achText = getAchievementText(def, state.locale);
               get().pushToast({
-                title: `Succès débloqué : ${def.title_fr}`,
+                title: t('toasts.achievementUnlocked', { title: achText.title }, state.locale),
                 body: `+${def.reward_na} Nₐ`,
                 tone: def.is_noble_badge ? 'noble' : 'success',
               });
@@ -309,6 +331,7 @@ export const useGameStore = create<GameState>()(
         activeView: 'lab',
         hasChosenDifficulty: false,
         difficultyMode: 'simplified',
+        locale: 'fr',
         muted: false,
 
         nodes: [],
@@ -349,11 +372,21 @@ export const useGameStore = create<GameState>()(
 
         setDifficultyMode: (mode) => {
           soundEngine.playButtonClick();
+          const locale = get().locale;
           set({ difficultyMode: mode });
           get().pushToast({
-            title: mode === 'strict' ? 'Mode Chimiste (Strict) activé' : 'Mode Découverte (Simplifié) activé',
+            title:
+              mode === 'strict'
+                ? t('toasts.strictEnabled', undefined, locale)
+                : t('toasts.simplifiedEnabled', undefined, locale),
             tone: 'info',
           });
+        },
+
+        setLocale: (locale) => {
+          soundEngine.playButtonClick();
+          setI18nLocale(locale);
+          set({ locale });
         },
 
         toggleMute: () => {
@@ -410,7 +443,11 @@ export const useGameStore = create<GameState>()(
           if (atom.is_noble_gas && snapToNodeId) {
             soundEngine.playSoftReject();
             set({
-              statusBanner: `${atom.name_fr} (${atom.symbol}) est un gaz noble inerte : il ne forme pas de liaison !`,
+              statusBanner: t(
+                'lab.status.nobleGasInert',
+                { name: getAtomName(atom, state.locale), symbol: atom.symbol },
+                state.locale
+              ),
             });
             return false;
           }
@@ -428,7 +465,11 @@ export const useGameStore = create<GameState>()(
               const targetNode = state.nodes.find((n) => n.id === snapToNodeId);
               soundEngine.playSoftReject();
               set({
-                statusBanner: `Valence maximale atteinte sur ${targetNode?.symbol ?? '?'} (Mode Chimiste Strict).`,
+                statusBanner: t(
+                  'lab.status.valenceBlocked',
+                  { symbol: targetNode?.symbol ?? '?' },
+                  state.locale
+                ),
               });
               return false;
             }
@@ -470,7 +511,10 @@ export const useGameStore = create<GameState>()(
               (e.source === targetId && e.target === sourceId)
           );
           if (alreadyExists) {
-            set({ linkSourceNodeId: null, statusBanner: 'Ces deux atomes sont déjà liés !' });
+            set({
+              linkSourceNodeId: null,
+              statusBanner: t('lab.status.alreadyBonded', undefined, state.locale),
+            });
             return false;
           }
 
@@ -494,7 +538,11 @@ export const useGameStore = create<GameState>()(
             soundEngine.playSoftReject();
             set({
               linkSourceNodeId: null,
-              statusBanner: `Valence maximale atteinte sur ${blockedNode?.symbol ?? '?'} (Mode Chimiste Strict).`,
+              statusBanner: t(
+                'lab.status.valenceBlocked',
+                { symbol: blockedNode?.symbol ?? '?' },
+                state.locale
+              ),
             });
             return false;
           }
@@ -555,7 +603,11 @@ export const useGameStore = create<GameState>()(
             const blockedNode = state.nodes.find((n) => n.id === (!okA ? nodeId : snapToNodeId));
             soundEngine.playSoftReject();
             set({
-              statusBanner: `Valence maximale atteinte sur ${blockedNode?.symbol ?? '?'} (Mode Chimiste Strict).`,
+              statusBanner: t(
+                'lab.status.valenceBlocked',
+                { symbol: blockedNode?.symbol ?? '?' },
+                state.locale
+              ),
             });
             return false;
           }
@@ -592,8 +644,8 @@ export const useGameStore = create<GameState>()(
           if (currentPeriod < 3) {
             soundEngine.playSoftReject();
             get().pushToast({
-              title: 'Système d’ions verrouillé',
-              body: 'Débloquez le Badge Néon (fin de Période 2) pour créer des cations et anions !',
+              title: t('toasts.ionsLockedTitle', undefined, state.locale),
+              body: t('toasts.ionsLockedBody', undefined, state.locale),
               tone: 'warning',
             });
             return;
@@ -622,14 +674,18 @@ export const useGameStore = create<GameState>()(
             MOLECULES
           );
           if (res.addedCount === 0) {
-            set({ statusBanner: 'Toutes les valences usuelles sont déjà saturées.' });
+            set({ statusBanner: t('lab.status.alreadySaturated', undefined, state.locale) });
             return 0;
           }
           soundEngine.playBondSnap();
           applyGraphUpdate(res.nodes, res.edges, state.charge, true, true);
           if (res.hasMoreHydrogenation && !get().pendingDiscovery) {
             set({
-              statusBanner: `+${res.addedCount} H ajoutés — cliquez encore sur « Compléter les H » pour hydrogéner davantage.`,
+              statusBanner: t(
+                'lab.status.moreHydrogenation',
+                { count: res.addedCount },
+                state.locale
+              ),
             });
           }
           return res.addedCount;
@@ -749,17 +805,24 @@ export const useGameStore = create<GameState>()(
               ([, z]) => z === unlockedAtomObj.atomic_number
             );
             const nextPeriodNum = unlockedPeriod ? Math.min(7, Number(unlockedPeriod[0]) + 1) : 7;
+            const atomName = getAtomName(unlockedAtomObj, state.locale);
             get().pushToast({
-              title: `Badge ${unlockedAtomObj.name_fr} obtenu !`,
+              title: t('toasts.nobleEarned', { name: atomName }, state.locale),
               body:
                 unlockedAtomObj.atomic_number === 118
-                  ? `Félicitations ! Tableau 118/118 complété (+${mission.reward_na} Nₐ) !`
-                  : `Période ${nextPeriodNum} déverrouillée (+${mission.reward_na} Nₐ)${nextPeriodNum === 3 ? ' • Ions & Défi du jour ouverts !' : ''}`,
+                  ? t('toasts.tableCompleted', { na: mission.reward_na }, state.locale)
+                  : `${t('toasts.periodUnlocked', { period: nextPeriodNum, na: mission.reward_na }, state.locale)}${
+                      nextPeriodNum === 3 ? t('toasts.period3Bonus', undefined, state.locale) : ''
+                    }`,
               tone: 'noble',
             });
           } else if (unlockedAtomObj) {
             get().pushToast({
-              title: `Élément débloqué : ${unlockedAtomObj.symbol} (${unlockedAtomObj.name_fr})`,
+              title: t(
+                'toasts.elementUnlocked',
+                { symbol: unlockedAtomObj.symbol, name: getAtomName(unlockedAtomObj, state.locale) },
+                state.locale
+              ),
               body: `+${mission.reward_na} Nₐ`,
               tone: 'success',
             });
@@ -779,8 +842,8 @@ export const useGameStore = create<GameState>()(
             lastPassiveClaimAt: new Date().toISOString(),
           });
           get().pushToast({
-            title: `+${available} Nₐ récoltés !`,
-            body: 'Recharge passive du laboratoire.',
+            title: t('toasts.passiveClaimed', { amount: available }, state.locale),
+            body: t('toasts.passiveBody', undefined, state.locale),
             tone: 'success',
           });
           return available;
@@ -879,6 +942,7 @@ export const useGameStore = create<GameState>()(
       partialize: (state) => ({
         hasChosenDifficulty: state.hasChosenDifficulty,
         difficultyMode: state.difficultyMode,
+        locale: state.locale,
         muted: state.muted,
         unlockedAtoms: state.unlockedAtoms,
         discoveredMolecules: state.discoveredMolecules,
@@ -893,6 +957,7 @@ export const useGameStore = create<GameState>()(
       onRehydrateStorage: () => (state) => {
         if (state) {
           soundEngine.setMuted(state.muted);
+          setI18nLocale(state.locale ?? 'fr');
         }
       },
     }
