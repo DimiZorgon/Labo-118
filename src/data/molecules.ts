@@ -1,4 +1,5 @@
 import { ATOM_BY_SYMBOL } from './atoms';
+import { EXTRA_MOLECULE_SPECS } from './moleculesExtra';
 import {
   computeAtomComposition,
   computeCanonicalGraphHash,
@@ -3376,8 +3377,16 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
 ];
 
 // Build full MoleculeDefinition objects with exact engine-computed hashes, formulas, and isomer groups
+const ALL_SEEDS: RawMoleculeSeed[] = [
+  ...RAW_SEEDS,
+  ...EXTRA_MOLECULE_SPECS.map(({ heavy, edges, hCounts, ...rest }) => ({
+    ...rest,
+    graph: skeletonWithH(heavy, edges, hCounts),
+  })),
+];
+
 function buildMolecules(): MoleculeDefinition[] {
-  const prelim = RAW_SEEDS.map((seed) => {
+  const prelim = ALL_SEEDS.map((seed) => {
     const charge = seed.charge ?? 0;
     const { nodes, edges } = parseRawMoleculeGraph(seed.graph, charge);
     const hillFormula = computeHillFormula(nodes, charge);
