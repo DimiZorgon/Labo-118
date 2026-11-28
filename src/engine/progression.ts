@@ -189,6 +189,17 @@ export function evaluateAchievementProgress(
     case 'total_molecules':
       progress = snapshot.discoveredMolecules.size;
       break;
+    case 'elements_with_discovery': {
+      const covered = new Set<number>();
+      for (const molecule of catalog) {
+        if (!snapshot.discoveredMolecules.has(molecule.id)) continue;
+        for (const zStr of Object.keys(molecule.atom_composition)) {
+          covered.add(Number(zStr));
+        }
+      }
+      progress = covered.size;
+      break;
+    }
     default: {
       const exhaustiveCheck: never = condition.kind;
       throw new Error(`Unsupported achievement condition: ${exhaustiveCheck}`);

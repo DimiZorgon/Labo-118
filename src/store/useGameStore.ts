@@ -49,7 +49,11 @@ import {
   t,
   type LocaleCode,
 } from '../i18n';
+import { normalizePathname, resolveRouteFromPathname } from '../seo/metadata';
 import { soundEngine } from '../utils/soundEngine';
+
+const initialUrlRoute =
+  typeof window !== 'undefined' ? resolveRouteFromPathname(window.location.pathname) : null;
 
 let nextUid = 1;
 function genId(prefix: string): string {
@@ -338,10 +342,10 @@ export const useGameStore = create<GameState>()(
       };
 
       return {
-        activeView: 'lab',
+        activeView: initialUrlRoute?.view ?? 'lab',
         hasChosenDifficulty: false,
         difficultyMode: 'simplified',
-        locale: 'fr',
+        locale: initialUrlRoute?.locale ?? 'fr',
         muted: false,
 
         nodes: [],
@@ -1227,6 +1231,13 @@ export const useGameStore = create<GameState>()(
       onRehydrateStorage: () => (state) => {
         if (state) {
           soundEngine.setMuted(state.muted);
+          if (typeof window !== 'undefined') {
+            const urlRoute = resolveRouteFromPathname(window.location.pathname);
+            if (urlRoute && normalizePathname(window.location.pathname) !== '/') {
+              state.activeView = urlRoute.view;
+              state.locale = urlRoute.locale;
+            }
+          }
           setI18nLocale(state.locale ?? 'fr');
         }
       },

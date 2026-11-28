@@ -78,6 +78,7 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
     const c3 = useGameStore.getState().nodes[2].id;
     // Close the ring C3 -- C1
     expect(useGameStore.getState().bondNodes(c3, c1)).toBe(true);
+    // Catalog-aware Fill H: Cyclopropene (4H) then Cyclopropane (+2H)
     expect(useGameStore.getState().fillHydrogens()).toBe(4);
     expect(useGameStore.getState().discoveredMolecules['cyclopropene']).toBeDefined();
     expect(useGameStore.getState().fillHydrogens()).toBe(2);

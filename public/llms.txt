@@ -1,0 +1,24 @@
+# Labo 118 — Alchimie Périodique / Periodic Alchemy
+
+> Interactive 3D chemistry sandbox and periodic table collection game running 100% in the browser.
+
+## Overview
+- **Domain**: https://labo-118.noullez.com/
+- **Languages**: French (`/`) and English (`/en/`)
+- **Catalog**: 550 real molecules (including 57 ions, 116 cyclic rings, 29 constitutional isomer families, biomolecules, pharmaceuticals, and redox species like Fe2(SO4)3 and KMnO4).
+- **Elements**: All 118 chemical elements (Z=1 Hydrogen through Z=118 Oganesson), unlocked via 117 softlock-free missions and 7 Noble Gas period badges.
+- **Engine**: Real-time Three.js / React Three Fiber 3D VSEPR geometry solver + canonical graph hashing + strict/discovery valence modes.
+
+## Canonical URLs
+- [Laboratoire 3D (FR)](https://labo-118.noullez.com/)
+- [Tableau Périodique 118 (FR)](https://labo-118.noullez.com/tableau-118/)
+- [Codex des 550 Molécules (FR)](https://labo-118.noullez.com/codex/)
+- [Missions & Badges (FR)](https://labo-118.noullez.com/missions/)
+- [3D Chemistry Lab (EN)](https://labo-118.noullez.com/en/)
+- [Periodic Table 118 (EN)](https://labo-118.noullez.com/en/periodic-table/)
+- [Molecule Codex (EN)](https://labo-118.noullez.com/en/codex/)
+- [Missions & Badges (EN)](https://labo-118.noullez.com/en/missions/)
+
+## Sitemap & Robots
+- Sitemap: https://labo-118.noullez.com/sitemap.xml
+- Robots: https://labo-118.noullez.com/robots.txt

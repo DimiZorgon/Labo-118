@@ -350,7 +350,7 @@ describe('Chemistry Engine — Expanded Molecules, Ions & Smart H Autocompletion
     let uid = 0;
     const idGen = () => `cat_h_${uid++}`;
 
-    // 1. C6 ring -> Benzene (6H) -> Cyclohexene (10H) -> Cyclohexane (12H)
+    // Click through the catalogued hydrogenation stages: Benzene -> Cyclohexene -> Cyclohexane.
     const c6Ring = makeNodes(['C', 'C', 'C', 'C', 'C', 'C']);
     const c6Edges = makeEdges([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]);
     const step1 = saturateWithHydrogens(c6Ring, c6Edges, 0, idGen, MOLECULES);
@@ -358,6 +358,7 @@ describe('Chemistry Engine — Expanded Molecules, Ions & Smart H Autocompletion
     expect(step1.hasMoreHydrogenation).toBe(true);
     expect(MOLECULE_BY_HASH.get(computeCanonicalGraphHash(step1.nodes, step1.edges, 0))?.slug).toBe('benzene');
 
+    // click 2 = Cyclohexene (10H), click 3 = Cyclohexane (12H)
     const step2 = saturateWithHydrogens(step1.nodes, step1.edges, 0, idGen, MOLECULES);
     expect(step2.addedCount).toBe(4);
     expect(step2.hasMoreHydrogenation).toBe(true);

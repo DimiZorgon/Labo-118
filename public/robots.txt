@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://labo-118.noullez.com/sitemap.xml

@@ -1,0 +1,32 @@
+{
+  "name": "Labo 118 — Alchimie Périodique",
+  "short_name": "Labo 118",
+  "description": "Laboratoire 3D interactif de chimie : assemblez des atomes, découvrez 550 molécules et complétez les 118 éléments du tableau périodique.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fffdf7",
+  "theme_color": "#fcd34d",
+  "lang": "fr",
+  "categories": ["education", "games", "science"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

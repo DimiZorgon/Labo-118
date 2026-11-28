@@ -1,11 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { MISSIONS } from './data/missions';
 import { MOLECULES, MOLECULE_BY_ID } from './data/molecules';
 import { computeCurrentPeriod, evaluateMissionProgress } from './engine/progression';
 import { isConnectedGraph } from './engine/chemistry';
 import { useViewport } from './hooks/useViewport';
-import { getMissionText, getMoleculeName, t } from './i18n';
+import { getMissionText, getMoleculeName, setLocale as setI18nLocale, t } from './i18n';
+import {
+  getRouteSeoConfig,
+  normalizePathname,
+  resolveRouteFromPathname,
+  syncDocumentSeo,
+} from './seo/metadata';
 import { useGameStore } from './store/useGameStore';
 import { FormattedFormula } from './utils/formatFormula';
 import { AtomDock } from './components/lab3d/AtomDock';
@@ -58,10 +64,42 @@ export function App() {
     setBannerExpanded(false);
   }, [statusBanner, activeTool, linkSourceNodeId]);
 
-  // Mise à jour dynamique du <title> SPA (WCAG 2.4.2)
+  const hasMountedSeoRef = useRef(false);
+
+  // Synchronisation SEO (<title>, meta, canonical, hreflang, JSON-LD) + URL propre SPA
   useEffect(() => {
-    document.title = t(`app.titles.${activeView}`, undefined, locale);
+    syncDocumentSeo(activeView, locale);
+
+    if (typeof window === 'undefined') return;
+    if (!hasMountedSeoRef.current) {
+      hasMountedSeoRef.current = true;
+      return;
+    }
+
+    const currentRoute = resolveRouteFromPathname(window.location.pathname);
+    if (!currentRoute) return;
+    const targetRoute = getRouteSeoConfig(activeView, locale);
+    if (normalizePathname(window.location.pathname) !== normalizePathname(targetRoute.path)) {
+      window.history.pushState(null, '', targetRoute.path);
+    }
   }, [activeView, locale]);
+
+  // Navigation Précédent / Suivant du navigateur
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const matched = resolveRouteFromPathname(window.location.pathname);
+      if (!matched) return;
+      setI18nLocale(matched.locale);
+      useGameStore.setState({
+        activeView: matched.view,
+        locale: matched.locale,
+        linkSourceNodeId: null,
+      });
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const isDisconnected = useMemo(
     () => nodes.length > 1 && !isConnectedGraph(nodes, edges),

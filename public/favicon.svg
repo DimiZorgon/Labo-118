@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Labo 118">
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="#fcd34d" stroke="#18181b" stroke-width="6"/>
+  <rect x="12" y="12" width="104" height="104" rx="20" fill="#fffdf7" stroke="#18181b" stroke-width="3" stroke-opacity="0.15"/>
+  <!-- 3D benzene-inspired orbital molecule -->
+  <ellipse cx="64" cy="64" rx="40" ry="18" transform="rotate(-32 64 64)" fill="none" stroke="#18181b" stroke-width="4.5"/>
+  <ellipse cx="64" cy="64" rx="40" ry="18" transform="rotate(32 64 64)" fill="none" stroke="#18181b" stroke-width="4.5"/>
+  <ellipse cx="64" cy="64" rx="18" ry="40" fill="none" stroke="#18181b" stroke-width="4.5"/>
+  <!-- Nucleus -->
+  <circle cx="64" cy="64" r="15" fill="#2563eb" stroke="#18181b" stroke-width="4.5"/>
+  <circle cx="59" cy="59" r="4" fill="#93c5fd"/>
+  <!-- Orbiting atoms -->
+  <circle cx="31" cy="44" r="8" fill="#ef4444" stroke="#18181b" stroke-width="3.5"/>
+  <circle cx="97" cy="44" r="8" fill="#10b981" stroke="#18181b" stroke-width="3.5"/>
+  <circle cx="64" cy="104" r="8" fill="#a855f7" stroke="#18181b" stroke-width="3.5"/>
+</svg>
