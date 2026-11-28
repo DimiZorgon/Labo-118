@@ -89,30 +89,35 @@ export function BondMesh({
 
   return (
     <group ref={groupRef}>
+      {interactive && (onBondClick || onBondContextMenu) && (
+        <mesh
+          geometry={unitCylinderGeo}
+          scale={[0.22, 1, 0.22]}
+          onClick={
+            onBondClick
+              ? (e) => {
+                  e.stopPropagation();
+                  onBondClick(id, e);
+                }
+              : undefined
+          }
+          onContextMenu={
+            onBondContextMenu
+              ? (e) => {
+                  e.stopPropagation();
+                  e.nativeEvent.preventDefault();
+                  onBondContextMenu(id, e);
+                }
+              : undefined
+          }
+        >
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
       {offsets.map(([ox, oz], idx) => (
         <group key={idx} position={[ox, 0, oz]}>
           {/* Bâtonnet clair */}
-          <mesh
-            geometry={unitCylinderGeo}
-            scale={[radius, 1, radius]}
-            onClick={
-              interactive && onBondClick
-                ? (e) => {
-                    e.stopPropagation();
-                    onBondClick(id, e);
-                  }
-                : undefined
-            }
-            onContextMenu={
-              interactive && onBondContextMenu
-                ? (e) => {
-                    e.stopPropagation();
-                    e.nativeEvent.preventDefault();
-                    onBondContextMenu(id, e);
-                  }
-                : undefined
-            }
-          >
+          <mesh geometry={unitCylinderGeo} scale={[radius, 1, radius]}>
             <meshStandardMaterial color="#e2e8f0" roughness={0.45} metalness={0.1} />
           </mesh>
           {/* Contour encre noire net */}

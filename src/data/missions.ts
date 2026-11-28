@@ -1,5 +1,7 @@
 import { ATOM_BY_Z } from './atoms';
+import { MOLECULES } from './molecules';
 import type { MissionDefinition, MissionParams, MissionType } from '../types/chemistry';
+import { PERIOD_GATE_REWARD_NA, type MissionRewardTier } from '../engine/progression';
 
 interface CompactMission {
   z: number; // reward atomic_number (2..118)
@@ -100,9 +102,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 2,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 10 },
+    params: { targetCount: 30 },
     title: 'Palier Période 2 : Éclat du Néon',
-    desc: 'Découvrez 10 molécules différentes pour gagner le Badge Néon, débloquer la Période 3, les Ions (+/−) et la Molécule du jour !',
+    desc: 'Découvrez 30 molécules différentes pour gagner le Badge Néon, débloquer la Période 3, les Ions (+/−) et la Molécule du jour !',
     na: 75,
   },
 
@@ -177,9 +179,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 3,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 22 },
+    params: { targetCount: 75 },
     title: 'Palier Période 3 : Aura de l’Argon',
-    desc: 'Découvrez 22 molécules au total pour obtenir le Badge Argon et ouvrir la Période 4.',
+    desc: 'Découvrez 75 molécules au total pour obtenir le Badge Argon et ouvrir la Période 4.',
     na: 100,
   },
 
@@ -344,9 +346,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 4,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 36 },
+    params: { targetCount: 140 },
     title: 'Palier Période 4 : Clarté du Krypton',
-    desc: 'Découvrez 36 molécules au total pour décrocher le Badge Krypton et ouvrir la Période 5.',
+    desc: 'Découvrez 140 molécules au total pour décrocher le Badge Krypton et ouvrir la Période 5.',
     na: 125,
   },
 
@@ -511,9 +513,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 5,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 50 },
+    params: { targetCount: 210 },
     title: 'Palier Période 5 : Phare au Xénon',
-    desc: 'Découvrez 50 molécules au total pour obtenir le Badge Xénon et déverrouiller la Période 6 (Lanthanides & Platine).',
+    desc: 'Découvrez 210 molécules au total pour obtenir le Badge Xénon et déverrouiller la Période 6 (Lanthanides & Platine).',
     na: 160,
   },
 
@@ -804,9 +806,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 6,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 66 },
+    params: { targetCount: 300 },
     title: 'Palier Période 6 : Souffle du Radon',
-    desc: 'Découvrez 66 molécules au total pour gagner le Badge Radon et ouvrir la Période 7 (Actinides & Superlourds).',
+    desc: 'Découvrez 300 molécules au total pour gagner le Badge Radon et ouvrir la Période 7 (Actinides & Superlourds).',
     na: 220,
   },
 
@@ -1097,12 +1099,24 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 7,
     isGate: true,
     type: 'period_elements_count',
-    params: { period: 0, targetCount: 117 },
+    params: {
+      period: 0,
+      targetCount: 117,
+      minimumMoleculeCount: Math.ceil(MOLECULES.length * 0.95),
+    },
     title: 'Palier Ultime Période 7 : Couronne d’Oganesson',
-    desc: 'Débloquez les 117 autres éléments du tableau périodique pour couronner votre collection avec l’Oganesson (Og) !',
+    desc: `Débloquez les 117 autres éléments et découvrez au moins ${Math.ceil(MOLECULES.length * 0.95)} molécules (95 % du Codex) pour couronner votre collection avec l’Oganesson (Og) !`,
     na: 500,
   },
 ];
+
+function calibrateMissionRewardNa(m: CompactMission): number {
+  if (m.isGate) return PERIOD_GATE_REWARD_NA; // 20 Nₐ
+  if (m.period <= 2) return 1 satisfies MissionRewardTier;
+  if (m.period <= 4) return ((m.na ?? 0) >= 50 ? 5 : 3) satisfies MissionRewardTier;
+  if (m.period <= 6) return ((m.na ?? 0) >= 75 ? 10 : 5) satisfies MissionRewardTier;
+  return ((m.na ?? 0) >= 85 ? 10 : 5) satisfies MissionRewardTier;
+}
 
 export const MISSIONS: MissionDefinition[] = COMPACT_MISSIONS.map((m, idx) => ({
   id: m.isGate ? `gate-p${m.period}` : `unlock-z${m.z}`,
@@ -1111,7 +1125,7 @@ export const MISSIONS: MissionDefinition[] = COMPACT_MISSIONS.map((m, idx) => ({
   mission_type: m.type,
   params_json: m.params,
   reward_atomic_number: m.z,
-  reward_na: m.na ?? 40,
+  reward_na: calibrateMissionRewardNa(m),
   is_period_gate: Boolean(m.isGate),
   required_period: m.period,
   sort_order: idx + 1,

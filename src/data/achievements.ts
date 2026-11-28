@@ -9,7 +9,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Complétez la Période 1 et débloquez l’Hélium (He).',
     icon: 'sparkles',
     is_noble_badge: true,
-    reward_na: 30,
+    reward_na: 1,
     condition_json: { kind: 'noble_badge', atomicNumber: 2, target: 1 },
   },
   {
@@ -19,7 +19,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Complétez la Période 2 et débloquez le Néon (Ne) + Ions + Défi du jour.',
     icon: 'zap',
     is_noble_badge: true,
-    reward_na: 50,
+    reward_na: 1,
     condition_json: { kind: 'noble_badge', atomicNumber: 10, target: 1 },
   },
   {
@@ -29,7 +29,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Complétez la Période 3 et débloquez l’Argon (Ar).',
     icon: 'flame',
     is_noble_badge: true,
-    reward_na: 75,
+    reward_na: 2,
     condition_json: { kind: 'noble_badge', atomicNumber: 18, target: 1 },
   },
   {
@@ -39,7 +39,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Complétez la Période 4 et débloquez le Krypton (Kr).',
     icon: 'gem',
     is_noble_badge: true,
-    reward_na: 100,
+    reward_na: 2,
     condition_json: { kind: 'noble_badge', atomicNumber: 36, target: 1 },
   },
   {
@@ -49,7 +49,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Complétez la Période 5 et débloquez le Xénon (Xe).',
     icon: 'sun',
     is_noble_badge: true,
-    reward_na: 130,
+    reward_na: 3,
     condition_json: { kind: 'noble_badge', atomicNumber: 54, target: 1 },
   },
   {
@@ -59,7 +59,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Complétez la Période 6 et débloquez le Radon (Rn).',
     icon: 'atom',
     is_noble_badge: true,
-    reward_na: 180,
+    reward_na: 4,
     condition_json: { kind: 'noble_badge', atomicNumber: 86, target: 1 },
   },
   {
@@ -69,7 +69,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Débloquez le 118e élément et complétez l’intégralité du tableau périodique !',
     icon: 'crown',
     is_noble_badge: true,
-    reward_na: 300,
+    reward_na: 5,
     condition_json: { kind: 'noble_badge', atomicNumber: 118, target: 1 },
   },
 
@@ -81,7 +81,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Découvrez le Dihydrogène (H₂) ou le Dioxygène (O₂).',
     icon: 'wind',
     is_noble_badge: false,
-    reward_na: 20,
+    reward_na: 1,
     condition_json: { kind: 'specific_any', moleculeSlugs: ['h2', 'o2'], target: 1 },
   },
   {
@@ -91,7 +91,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Découvrez 10 molécules contenant du Carbone (C).',
     icon: 'flask',
     is_noble_badge: false,
-    reward_na: 50,
+    reward_na: 2,
     condition_json: { kind: 'molecules_with_atom', atomicNumber: 6, target: 10 },
   },
   {
@@ -101,7 +101,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Découvrez votre première paire d’isomères de constitution.',
     icon: 'git-branch',
     is_noble_badge: false,
-    reward_na: 45,
+    reward_na: 2,
     condition_json: { kind: 'isomer_pairs', target: 1 },
   },
   {
@@ -111,7 +111,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Découvrez votre premier cation ou anion.',
     icon: 'battery-charging',
     is_noble_badge: false,
-    reward_na: 40,
+    reward_na: 2,
     condition_json: { kind: 'ions_count', target: 1 },
   },
   {
@@ -121,7 +121,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Découvrez 5 molécules cycliques.',
     icon: 'circle-dot',
     is_noble_badge: false,
-    reward_na: 60,
+    reward_na: 2,
     condition_json: { kind: 'rings_count', target: 5 },
   },
   {
@@ -131,7 +131,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Réussissez 7 Molécules du jour.',
     icon: 'calendar-check',
     is_noble_badge: false,
-    reward_na: 100,
+    reward_na: 5,
     condition_json: { kind: 'daily_count', target: 7 },
   },
   {
@@ -141,7 +141,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Synthétisez le Paracétamol, l’Aspirine ou la Caféine.',
     icon: 'pill',
     is_noble_badge: false,
-    reward_na: 80,
+    reward_na: 4,
     condition_json: {
       kind: 'specific_any',
       moleculeSlugs: ['paracetamol', 'aspirin', 'caffeine'],
@@ -155,7 +155,7 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description_fr: 'Débloquez les 118 éléments du tableau périodique !',
     icon: 'trophy',
     is_noble_badge: false,
-    reward_na: 500,
+    reward_na: 5,
     condition_json: { kind: 'total_atoms', target: 118 },
   },
 ];

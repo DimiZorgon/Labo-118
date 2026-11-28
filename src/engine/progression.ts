@@ -14,12 +14,15 @@ export interface PlayerProgressSnapshot {
   discoveredMolecules: Set<string>;
   currentPeriod: number;
   dailyCompletionsCount: number;
+  quizCompletionsCount?: number;
 }
 
 export interface MissionProgressResult {
   progress: number;
   target: number;
   isComplete: boolean;
+  secondaryProgress?: number;
+  secondaryTarget?: number;
 }
 
 /**
@@ -100,9 +103,15 @@ export function evaluateMissionProgress(
       const progress = snapshot.dailyCompletionsCount;
       return { progress, target, isComplete: progress >= target };
     }
+    case 'quiz_3d': {
+      const target = p.targetCount ?? 1;
+      const progress = snapshot.quizCompletionsCount ?? 0;
+      return { progress, target, isComplete: progress >= target };
+    }
     case 'period_elements_count': {
       const target = p.targetCount ?? 1;
       const periodFilter = p.period ?? 0;
+      const secondaryTarget = p.minimumMoleculeCount ?? 0;
       let count = 0;
       for (const z of snapshot.unlockedAtoms) {
         if (periodFilter === 0) {
@@ -111,11 +120,82 @@ export function evaluateMissionProgress(
           count++;
         }
       }
-      return { progress: count, target, isComplete: count >= target };
+      return {
+        progress: count,
+        target,
+        isComplete: count >= target && snapshot.discoveredMolecules.size >= secondaryTarget,
+        ...(secondaryTarget > 0
+          ? {
+              secondaryProgress: snapshot.discoveredMolecules.size,
+              secondaryTarget,
+            }
+          : {}),
+      };
     }
     default:
       return { progress: 0, target: 1, isComplete: false };
   }
+}
+
+export function evaluateAchievementProgress(
+  achievement: AchievementDefinition,
+  snapshot: PlayerProgressSnapshot,
+  catalog: MoleculeDefinition[] = MOLECULES
+): MissionProgressResult {
+  const condition = achievement.condition_json;
+  const target = Math.max(1, condition.target);
+  let progress = 0;
+
+  switch (condition.kind) {
+    case 'noble_badge':
+      progress =
+        condition.atomicNumber !== undefined && snapshot.unlockedAtoms.has(condition.atomicNumber)
+          ? 1
+          : 0;
+      break;
+    case 'specific_any':
+      progress = (condition.moleculeSlugs ?? []).filter((slug) =>
+        snapshot.discoveredMolecules.has(slug)
+      ).length;
+      break;
+    case 'molecules_with_atom': {
+      const atomicNumber = condition.atomicNumber ?? 6;
+      progress = catalog.filter(
+        (molecule) =>
+          snapshot.discoveredMolecules.has(molecule.id) &&
+          (molecule.atom_composition[atomicNumber] ?? 0) > 0
+      ).length;
+      break;
+    }
+    case 'isomer_pairs':
+      progress = countDiscoveredIsomerPairs(snapshot.discoveredMolecules, catalog);
+      break;
+    case 'ions_count':
+      progress = catalog.filter(
+        (molecule) => snapshot.discoveredMolecules.has(molecule.id) && molecule.is_ion
+      ).length;
+      break;
+    case 'rings_count':
+      progress = catalog.filter(
+        (molecule) => snapshot.discoveredMolecules.has(molecule.id) && molecule.has_ring
+      ).length;
+      break;
+    case 'daily_count':
+      progress = snapshot.dailyCompletionsCount;
+      break;
+    case 'total_atoms':
+      progress = snapshot.unlockedAtoms.size;
+      break;
+    case 'total_molecules':
+      progress = snapshot.discoveredMolecules.size;
+      break;
+    default: {
+      const exhaustiveCheck: never = condition.kind;
+      throw new Error(`Unsupported achievement condition: ${exhaustiveCheck}`);
+    }
+  }
+
+  return { progress, target, isComplete: progress >= target };
 }
 
 export function evaluateAchievement(
@@ -123,47 +203,7 @@ export function evaluateAchievement(
   snapshot: PlayerProgressSnapshot,
   catalog: MoleculeDefinition[] = MOLECULES
 ): boolean {
-  const c = achievement.condition_json;
-  switch (c.kind) {
-    case 'noble_badge':
-      return c.atomicNumber !== undefined && snapshot.unlockedAtoms.has(c.atomicNumber);
-    case 'specific_any':
-      return (c.moleculeSlugs ?? []).some((slug) => snapshot.discoveredMolecules.has(slug));
-    case 'molecules_with_atom': {
-      const z = c.atomicNumber ?? 6;
-      let count = 0;
-      for (const mol of catalog) {
-        if (snapshot.discoveredMolecules.has(mol.id) && (mol.atom_composition[z] ?? 0) > 0) {
-          count++;
-        }
-      }
-      return count >= c.target;
-    }
-    case 'isomer_pairs':
-      return countDiscoveredIsomerPairs(snapshot.discoveredMolecules, catalog) >= c.target;
-    case 'ions_count': {
-      let count = 0;
-      for (const mol of catalog) {
-        if (snapshot.discoveredMolecules.has(mol.id) && mol.is_ion) count++;
-      }
-      return count >= c.target;
-    }
-    case 'rings_count': {
-      let count = 0;
-      for (const mol of catalog) {
-        if (snapshot.discoveredMolecules.has(mol.id) && mol.has_ring) count++;
-      }
-      return count >= c.target;
-    }
-    case 'daily_count':
-      return snapshot.dailyCompletionsCount >= c.target;
-    case 'total_atoms':
-      return snapshot.unlockedAtoms.size >= c.target;
-    case 'total_molecules':
-      return snapshot.discoveredMolecules.size >= c.target;
-    default:
-      return false;
-  }
+  return evaluateAchievementProgress(achievement, snapshot, catalog).isComplete;
 }
 
 /**
@@ -213,13 +253,78 @@ export function getDailyMoleculeForDate(
   );
   const safePool = pool.length > 0 ? pool : catalog;
 
+  const idx = getDateSeededIndex(dateIso, safePool.length);
+  return safePool[idx];
+}
+
+function getDateSeededIndex(dateIso: string, poolLength: number): number {
   let hash = 2166136261;
   for (let i = 0; i < dateIso.length; i++) {
     hash ^= dateIso.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  const idx = (hash >>> 0) % safePool.length;
-  return safePool[idx];
+  return (hash >>> 0) % poolLength;
+}
+
+export function getQuizMoleculeForDate(
+  dateIso: string,
+  unlockedAtoms: Set<number> = new Set([1]),
+  catalog: MoleculeDefinition[] = MOLECULES
+): MoleculeDefinition {
+  const currentPeriod = computeCurrentPeriod(unlockedAtoms);
+  const pool = catalog.filter(
+    (m) =>
+      !m.is_ion &&
+      !m.is_solution &&
+      m.atom_count <= 24 &&
+      isMoleculeCraftable(m, unlockedAtoms, currentPeriod)
+  );
+  if (pool.length === 0) {
+    throw new Error('Quiz 3D requires at least one non-ionic molecule with 24 atoms or fewer.');
+  }
+
+  return pool[getDateSeededIndex(dateIso, pool.length)];
+}
+
+function normalizeQuizAnswer(value: string): string {
+  const subscripts: Record<string, string> = {
+    '₀': '0',
+    '₁': '1',
+    '₂': '2',
+    '₃': '3',
+    '₄': '4',
+    '₅': '5',
+    '₆': '6',
+    '₇': '7',
+    '₈': '8',
+    '₉': '9',
+    '⁰': '0',
+    '¹': '1',
+    '²': '2',
+    '³': '3',
+    '⁴': '4',
+    '⁵': '5',
+    '⁶': '6',
+    '⁷': '7',
+    '⁸': '8',
+    '⁹': '9',
+  };
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[₀-₉⁰-⁹]/g, (digit) => subscripts[digit])
+    .replace(/[−⁻]/g, '-')
+    .replace(/[⁺]/g, '+')
+    .toLowerCase()
+    .replace(/[^a-z0-9+-]/g, '');
+}
+
+export function isQuizAnswerCorrect(answer: string, molecule: MoleculeDefinition): boolean {
+  const normalized = normalizeQuizAnswer(answer);
+  if (!normalized) return false;
+  return [molecule.name_fr, molecule.name_en, molecule.formula, molecule.slug].some(
+    (candidate) => normalizeQuizAnswer(candidate) === normalized
+  );
 }
 
 export function getTodayIsoDate(): string {
@@ -287,6 +392,14 @@ export function pickHintTargetMolecule(
   }
   return candidates[0];
 }
+
+
+export const ATOM_DISCOVERY_REWARD_NA = 1;
+export const PERIOD_GATE_REWARD_NA = 20;
+export const MISSION_REWARD_TIERS = [1, 3, 5, 10] as const;
+export type MissionRewardTier = (typeof MISSION_REWARD_TIERS)[number];
+export const DAILY_MOLECULE_REWARD_NA = 10;
+export const QUIZ_3D_REWARD_NA = 5;
 
 export const HINT_COSTS: Record<1 | 2 | 3, number> = {
   1: 10,
@@ -576,10 +689,10 @@ export function buildHintTiers(
 }
 
 /**
- * Passive Nₐ recharge: +5 Nₐ every 3 minutes, capped at +30 Nₐ per claim,
+ * Passive Nₐ recharge: +5 Nₐ every 6 minutes (doubled interval), capped at +30 Nₐ per claim,
  * guaranteeing a player is never permanently stuck without hints.
  */
-export const PASSIVE_NA_INTERVAL_MS = 3 * 60 * 1000;
+export const PASSIVE_NA_INTERVAL_MS = 6 * 60 * 1000;
 export const PASSIVE_NA_STEP = 5;
 export const PASSIVE_NA_CAP = 30;
 export const FREE_HINT_COOLDOWN_MS = 5 * 60 * 1000;
@@ -614,10 +727,24 @@ export function simulateFullProgression(
   currentPeriod: number;
   unreachedAtoms: number[];
   unclaimedMissions: string[];
+  milestones: Array<{
+    missionId: string;
+    period: number;
+    discoveredMoleculeCount: number;
+    craftableMoleculeCount: number;
+    requiredMoleculeCount: number;
+  }>;
 } {
   const unlockedAtoms = new Set<number>([1]);
   const discoveredMolecules = new Set<string>();
   const claimedMissions = new Set<string>();
+  const milestones: Array<{
+    missionId: string;
+    period: number;
+    discoveredMoleculeCount: number;
+    craftableMoleculeCount: number;
+    requiredMoleculeCount: number;
+  }> = [];
   let currentPeriod = 1;
   let dailyCompletionsCount = 0;
 
@@ -653,6 +780,23 @@ export function simulateFullProgression(
       );
       if (evalRes.isComplete) {
         claimedMissions.add(m.id);
+        if (m.is_period_gate) {
+          const requiredMoleculeCount =
+            m.mission_type === 'specific_molecule'
+              ? 1
+              : m.mission_type === 'total_molecules'
+                ? (m.params_json.targetCount ?? 1)
+                : (m.params_json.minimumMoleculeCount ?? 0);
+          milestones.push({
+            missionId: m.id,
+            period: m.required_period,
+            discoveredMoleculeCount: discoveredMolecules.size,
+            craftableMoleculeCount: catalog.filter((molecule) =>
+              isMoleculeCraftable(molecule, unlockedAtoms, currentPeriod)
+            ).length,
+            requiredMoleculeCount,
+          });
+        }
         if (m.reward_atomic_number !== null) {
           unlockedAtoms.add(m.reward_atomic_number);
         }
@@ -677,5 +821,6 @@ export function simulateFullProgression(
     currentPeriod,
     unreachedAtoms,
     unclaimedMissions,
+    milestones,
   };
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS } from '../../data/achievements';
 import { MISSIONS } from '../../data/missions';
+import { getQuizMoleculeForDate, getTodayIsoDate } from '../../engine/progression';
 import { getAchievementText, getMissionText, t } from '../../i18n';
 import { useGameStore } from '../useGameStore';
 
@@ -67,7 +68,7 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
     useGameStore.getState().undo();
     expect(useGameStore.getState().nodes.length).toBe(3);
 
-    // Build Cyclopropane (3-carbon ring) using bondNodes (Link tool) + Fill H
+    // Build Cyclopropane through the catalog's Cyclopropene intermediate.
     useGameStore.getState().clearWorkbench();
     useGameStore.getState().addAtomAtPosition(6, [0, 0, 0]);
     const c1 = useGameStore.getState().nodes[0].id;
@@ -77,7 +78,9 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
     const c3 = useGameStore.getState().nodes[2].id;
     // Close the ring C3 -- C1
     expect(useGameStore.getState().bondNodes(c3, c1)).toBe(true);
-    expect(useGameStore.getState().fillHydrogens()).toBe(6);
+    expect(useGameStore.getState().fillHydrogens()).toBe(4);
+    expect(useGameStore.getState().discoveredMolecules['cyclopropene']).toBeDefined();
+    expect(useGameStore.getState().fillHydrogens()).toBe(2);
     expect(useGameStore.getState().discoveredMolecules['cyclopropane']).toBeDefined();
   });
 
@@ -119,6 +122,44 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
     expect(useGameStore.getState().naBalance).toBe(initialNa - 20);
   });
 
+  it('recognizes a disconnected aqueous solution and awards the daily 3D quiz only once', () => {
+    useGameStore.setState({ unlockedAtoms: [1, 8, 11], difficultyMode: 'simplified' });
+    expect(useGameStore.getState().addAtomAtPosition(11, [0, 0, 0])).toBe(true);
+    expect(useGameStore.getState().addAtomAtPosition(8, [3, 0, 0])).toBe(true);
+    const oxygenId = useGameStore.getState().nodes[1].id;
+    expect(useGameStore.getState().addAtomAtPosition(1, [4, 0, 0], oxygenId)).toBe(true);
+    expect(useGameStore.getState().discoveredMolecules['naoh-aq']).toBeDefined();
+
+    const quizMolecule = getQuizMoleculeForDate(
+      getTodayIsoDate(),
+      new Set(useGameStore.getState().unlockedAtoms)
+    );
+    const initialBalance = useGameStore.getState().naBalance;
+    expect(useGameStore.getState().submitQuizAnswer('incorrect')).toBe(false);
+    expect(useGameStore.getState().naBalance).toBe(initialBalance);
+    expect(useGameStore.getState().submitQuizAnswer(quizMolecule.name_fr)).toBe(true);
+    expect(useGameStore.getState().naBalance).toBe(initialBalance + 5);
+    expect(useGameStore.getState().submitQuizAnswer(quizMolecule.formula)).toBe(false);
+  });
+
+  it('keeps the same accessible daily 3D quiz after the player unlocks more atoms', () => {
+    useGameStore.setState({ unlockedAtoms: [1, 6, 8] });
+    const firstMoleculeId = useGameStore.getState().ensureQuizChallenge();
+    const firstMolecule = getQuizMoleculeForDate(
+      getTodayIsoDate(),
+      new Set([1, 6, 8])
+    );
+    const initialBalance = useGameStore.getState().naBalance;
+    expect(firstMolecule.id).toBe(firstMoleculeId);
+
+    useGameStore.setState({ unlockedAtoms: [1, 6, 8, 10, 11, 17] });
+    expect(useGameStore.getState().ensureQuizChallenge()).toBe(firstMoleculeId);
+    expect(useGameStore.getState().quizChallengeDate).toBe(getTodayIsoDate());
+    expect(useGameStore.getState().quizMoleculeId).toBe(firstMoleculeId);
+    expect(useGameStore.getState().submitQuizAnswer(firstMolecule.name_fr)).toBe(true);
+    expect(useGameStore.getState().naBalance).toBeGreaterThanOrEqual(initialBalance + 5);
+  });
+
   it('supports moving atoms with undo snapshot and magnetic snap-bonding on drop', () => {
     // Place two separate unbonded H atoms
     expect(useGameStore.getState().addAtomAtPosition(1, [-2, 0, 0])).toBe(true);
@@ -138,14 +179,14 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
     expect(useGameStore.getState().edges.length).toBe(0);
   });
 
-  it('supports resetCharge and catalog-aware two-step Fill H (Benzene -> Cyclohexane)', () => {
+  it('supports resetCharge and catalog-aware Fill H through Benzene, Cyclohexene, and Cyclohexane', () => {
     useGameStore.setState({ unlockedAtoms: [1, 2, 6, 8, 10] });
     useGameStore.getState().setCharge(-1);
     expect(useGameStore.getState().charge).toBe(-1);
     useGameStore.getState().resetCharge();
     expect(useGameStore.getState().charge).toBe(0);
 
-    // Build a 6-carbon ring -> 1st Fill H yields Benzene, 2nd Fill H yields Cyclohexane
+    // Build a 6-carbon ring and hydrogenate through the catalogued intermediates.
     useGameStore.getState().addAtomAtPosition(6, [0, 0, 0]);
     for (let i = 0; i < 5; i++) {
       const prevId = useGameStore.getState().nodes[i].id;
@@ -158,7 +199,9 @@ describe('Zustand Game Store — End-to-End Gameplay Loop', () => {
     expect(useGameStore.getState().fillHydrogens()).toBe(6);
     expect(useGameStore.getState().discoveredMolecules['benzene']).toBeDefined();
 
-    expect(useGameStore.getState().fillHydrogens()).toBe(6);
+    expect(useGameStore.getState().fillHydrogens()).toBe(4);
+    expect(useGameStore.getState().discoveredMolecules['cyclohexene']).toBeDefined();
+    expect(useGameStore.getState().fillHydrogens()).toBe(2);
     expect(useGameStore.getState().discoveredMolecules['cyclohexane']).toBeDefined();
   });
 

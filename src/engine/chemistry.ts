@@ -62,6 +62,24 @@ const DEFAULT_NEUTRAL_VALENCE: Record<number, number> = {
 
 const SATURABLE_H_ELEMENTS = new Set([5, 6, 7, 8, 14, 15, 16, 9, 17, 35, 53]);
 const METAL_CATIONS = new Set([3, 4, 11, 12, 13, 19, 20, 26, 27, 28, 29, 30, 37, 38, 47, 55, 56, 78, 79, 80]);
+const HALOGENS = new Set([9, 17, 35, 53, 85]);
+const FIXED_MONATOMIC_CATION_CHARGE: Record<number, number> = {
+  3: 1, 11: 1, 19: 1, 37: 1, 55: 1, 87: 1, // Alkali metals
+  4: 2, 12: 2, 20: 2, 38: 2, 56: 2, 88: 2, // Alkaline earth metals
+  13: 3, 31: 3, 49: 3, // Group 13 metals
+  47: 1, // Ag+
+  30: 2, 48: 2, // Zn2+, Cd2+
+  26: 2, 27: 2, 28: 2, 29: 2, 80: 2, 82: 2, // Transition/post-transition defaults
+};
+const VARIABLE_VALENCE_METALS = new Set([24, 25, 26, 27, 28, 29, 50, 79, 80, 82]);
+
+export interface GraphComponent<
+  TNode extends SimpleNode = SimpleNode,
+  TEdge extends SimpleEdge = SimpleEdge,
+> {
+  nodes: TNode[];
+  edges: TEdge[];
+}
 
 export function getDefaultValence(atomicNumber: number): number {
   if (atomicNumber in DEFAULT_NEUTRAL_VALENCE) {
@@ -75,18 +93,19 @@ export function getDefaultValence(atomicNumber: number): number {
 export function getMaxBondCapacity(
   atomicNumber: number,
   mode: DifficultyMode,
-  globalCharge = 0
+  globalCharge = 0,
+  allowCounterIonValence = false
 ): number {
   const atom = ATOM_BY_Z.get(atomicNumber);
   if (!atom || atom.is_noble_gas) return 0;
 
   let strictMax = atom.max_valence;
   // Positive ions allow oxonium (H3O+ -> O has 3 bonds)
-  if (globalCharge > 0 && atomicNumber === 8) {
+  if ((globalCharge > 0 || allowCounterIonValence) && atomicNumber === 8) {
     strictMax = 3;
   }
   // Negative boron/aluminium complexes (BH4-, AlH4-)
-  if (globalCharge < 0 && (atomicNumber === 5 || atomicNumber === 13)) {
+  if ((globalCharge < 0 || allowCounterIonValence) && (atomicNumber === 5 || atomicNumber === 13)) {
     strictMax = 4;
   }
 
@@ -107,7 +126,8 @@ export function canAcceptMoreBonds(
 ): boolean {
   const node = nodes.find((n) => n.id === nodeId);
   if (!node) return false;
-  const maxCap = getMaxBondCapacity(node.atomicNumber, mode, globalCharge);
+  const isMultiComponent = getConnectedComponents(nodes, edges).length > 1;
+  const maxCap = getMaxBondCapacity(node.atomicNumber, mode, globalCharge, isMultiComponent);
   if (maxCap <= 0) return false;
   const degree = edges.reduce(
     (acc, e) => acc + (e.source === nodeId || e.target === nodeId ? 1 : 0),
@@ -125,7 +145,8 @@ export function getRemainingBondPorts(
 ): number {
   const node = nodes.find((n) => n.id === nodeId);
   if (!node) return 0;
-  const maxCap = getMaxBondCapacity(node.atomicNumber, mode, globalCharge);
+  const isMultiComponent = getConnectedComponents(nodes, edges).length > 1;
+  const maxCap = getMaxBondCapacity(node.atomicNumber, mode, globalCharge, isMultiComponent);
   const degree = edges.reduce(
     (acc, e) => acc + (e.source === nodeId || e.target === nodeId ? 1 : 0),
     0
@@ -155,30 +176,70 @@ export function sanitizeEdges<T extends { id: string; source: string; target: st
 }
 
 /**
+ * Decomposes a graph deterministically into connected components (preserving input node order).
+ */
+export function getConnectedComponents<
+  TNode extends SimpleNode,
+  TEdge extends SimpleEdge,
+>(nodes: TNode[], edges: TEdge[]): GraphComponent<TNode, TEdge>[] {
+  if (nodes.length === 0) return [];
+  const cleanEdges = sanitizeEdges(nodes, edges);
+  const idToIdx = new Map<string, number>();
+  nodes.forEach((n, i) => idToIdx.set(n.id, i));
+
+  const adj: number[][] = Array.from({ length: nodes.length }, () => []);
+  for (const e of cleanEdges) {
+    const u = idToIdx.get(e.source)!;
+    const v = idToIdx.get(e.target)!;
+    adj[u].push(v);
+    adj[v].push(u);
+  }
+
+  const visited = new Uint8Array(nodes.length);
+  const compOfNode = new Int32Array(nodes.length).fill(-1);
+  const components: GraphComponent<TNode, TEdge>[] = [];
+
+  for (let start = 0; start < nodes.length; start++) {
+    if (visited[start]) continue;
+    const compIdx = components.length;
+    visited[start] = 1;
+    compOfNode[start] = compIdx;
+    const queue = [start];
+    let head = 0;
+    const memberIndices: number[] = [];
+
+    while (head < queue.length) {
+      const u = queue[head++];
+      memberIndices.push(u);
+      for (const v of adj[u]) {
+        if (!visited[v]) {
+          visited[v] = 1;
+          compOfNode[v] = compIdx;
+          queue.push(v);
+        }
+      }
+    }
+
+    memberIndices.sort((a, b) => a - b);
+    components.push({
+      nodes: memberIndices.map((idx) => nodes[idx]),
+      edges: [],
+    });
+  }
+
+  for (const e of cleanEdges) {
+    const compIdx = compOfNode[idToIdx.get(e.source)!];
+    components[compIdx].edges.push(e);
+  }
+
+  return components;
+}
+
+/**
  * Checks whether the graph is non-empty and forms a single connected component.
  */
 export function isConnectedGraph(nodes: SimpleNode[], edges: SimpleEdge[]): boolean {
-  if (nodes.length === 0) return false;
-  if (nodes.length === 1) return true;
-  const adj = new Map<string, string[]>();
-  for (const n of nodes) adj.set(n.id, []);
-  for (const e of edges) {
-    adj.get(e.source)?.push(e.target);
-    adj.get(e.target)?.push(e.source);
-  }
-  const visited = new Set<string>();
-  const stack = [nodes[0].id];
-  visited.add(nodes[0].id);
-  while (stack.length > 0) {
-    const u = stack.pop()!;
-    for (const v of adj.get(u) ?? []) {
-      if (!visited.has(v)) {
-        visited.add(v);
-        stack.push(v);
-      }
-    }
-  }
-  return visited.size === nodes.length;
+  return getConnectedComponents(nodes, edges).length === 1;
 }
 
 /**
@@ -450,23 +511,10 @@ function serializeOrder(order: number[], adj: number[][], symbols: string[]): st
   return `${nodePart};${edges.join(',')}`;
 }
 
-/**
- * Computes a permutation-invariant canonical graph hash encoding:
- * (Hill formula, total charge, exact undirected connectivity topology).
- *
- * Constitutional isomers ALWAYS produce distinct hashes.
- * Stereoisomers / conformers / resonance bond-order variants share the SAME hash
- * (per game specification: they unlock together automatically).
- */
-export function computeCanonicalGraphHash(
+function computeSingleComponentCanonicalKey(
   nodes: SimpleNode[],
-  edges: SimpleEdge[],
-  charge = 0
+  cleanEdges: SimpleEdge[]
 ): string {
-  if (nodes.length === 0) return 'EMPTY';
-  const cleanEdges = sanitizeEdges(nodes, edges);
-  const formula = computeHillFormula(nodes, charge);
-
   const n = nodes.length;
   const idToIdx = new Map<string, number>();
   nodes.forEach((node, i) => idToIdx.set(node.id, i));
@@ -557,25 +605,57 @@ export function computeCanonicalGraphHash(
 
   search(refined);
 
-  const canonicalKey = bestSerialization ?? serializeOrder([...Array(n).keys()], adj, symbols);
+  return bestSerialization ?? serializeOrder([...Array(n).keys()], adj, symbols);
+}
+
+/**
+ * Computes a permutation-invariant canonical graph hash encoding:
+ * (Hill formula, total charge, exact undirected connectivity topology).
+ *
+ * Constitutional isomers ALWAYS produce distinct hashes.
+ * Stereoisomers / conformers / resonance bond-order variants share the SAME hash
+ * (per game specification: they unlock together automatically).
+ */
+export function computeCanonicalGraphHash(
+  nodes: SimpleNode[],
+  edges: SimpleEdge[],
+  charge = 0
+): string {
+  if (nodes.length === 0) return 'EMPTY';
+  const cleanEdges = sanitizeEdges(nodes, edges);
+  const formula = computeHillFormula(nodes, charge);
+  const components = getConnectedComponents(nodes, cleanEdges);
+  if (components.length === 0) return 'EMPTY';
+
+  const canonicalKey =
+    components.length === 1
+      ? computeSingleComponentCanonicalKey(components[0].nodes, components[0].edges)
+      : components
+          .map((comp) => computeSingleComponentCanonicalKey(comp.nodes, comp.edges))
+          .sort()
+          .join('||');
+
   const hashHex = fnv1a64Hex(`${formula}|${charge}|${canonicalKey}`);
   return `${formula}#${charge}:${hashHex}`;
 }
 
-/**
- * Automatic bond-order deduction (1, 2, or 3) from pure connectivity + total charge.
- * Handles organics, aromatics (Kekulé alternating double bonds), carbonyls, alkynes,
- * hypervalent oxyacids (H2SO4, H3PO4, SO2, SO3), CO, O2, N2, O3, and polyatomic ions
- * (SO4 2-, CO3 2-, NO3 -, OH-, NH4+, H3O+, ClO-, S2O3 2-).
- */
-export function deduceBondOrders<T extends SimpleEdge>(
+interface SingleDeduceResult<T extends SimpleEdge> {
+  edges: T[];
+  residual: number;
+  unabsorbedNeg: number;
+}
+
+function deduceBondOrdersSingleWithResidual<T extends SimpleEdge>(
   nodes: SimpleNode[],
-  edges: T[],
+  cleanEdges: T[],
   charge = 0
-): T[] {
-  const cleanEdges = sanitizeEdges(nodes, edges);
+): SingleDeduceResult<T> {
   if (nodes.length <= 1 || cleanEdges.length === 0) {
-    return cleanEdges.map((e) => ({ ...e, order: 1 as const }));
+    return {
+      edges: cleanEdges.map((e) => ({ ...e, order: 1 as const })),
+      residual: 0,
+      unabsorbedNeg: charge < 0 ? -charge : 0,
+    };
   }
 
   // Special classic diatomic triple-bonded species: CO (C≡O), CN- (C⁻≡N), NO+ (N≡O+)
@@ -586,7 +666,11 @@ export function deduceBondOrders<T extends SimpleEdge>(
       (charge === -1 && nodes.some((n) => n.atomicNumber === 6) && nodes.some((n) => n.atomicNumber === 7)) ||
       (charge === 1 && nodes.some((n) => n.atomicNumber === 7) && nodes.some((n) => n.atomicNumber === 8)))
   ) {
-    return [{ ...cleanEdges[0], order: 3 as const }];
+    return {
+      edges: [{ ...cleanEdges[0], order: 3 as const }],
+      residual: 0,
+      unabsorbedNeg: 0,
+    };
   }
 
   const n = nodes.length;
@@ -621,9 +705,9 @@ export function deduceBondOrders<T extends SimpleEdge>(
 
     // Hypervalent expansion for S, P, Cl, As, Se & high-oxidation metal oxo centers
     if (z === 16) {
-      // S: H2S -> 2, SO2 & sulfite SO3 2- -> 4, SO3/H2SO4/SO4 2-/HSO4-/S2O3 2- -> 6
+      // S: H2S -> 2, SO2 / H2SO3 / HSO3- / sulfite SO3 2- -> 4, SO3/H2SO4/SO4 2-/HSO4-/S2O3 2- -> 6
       const oxygenCount = neighbors.filter((nb) => nb.atomicNumber === 8).length;
-      if (oxygenCount === 3 && deg === 3 && charge === -2) return 4;
+      if (oxygenCount === 3 && deg === 3 && (charge === -2 || terminalOxygenCount < 3)) return 4;
       if (oxygenCount >= 3 || deg >= 4) return 6;
       if (oxygenCount === 2 || terminalOxygenCount >= 1) return 4;
       return Math.max(2, deg);
@@ -728,28 +812,62 @@ export function deduceBondOrders<T extends SimpleEdge>(
   }
 
   // Distribute net ionic charge onto appropriate atoms
+  let unabsorbedNeg = 0;
   if (charge < 0) {
     let remainingNeg = -charge;
-    // Rank candidates for negative formal charge: terminal O > terminal S > terminal N > other O/N/C with deficit > 0
-    const candidates = nodes
-      .map((nd, i) => {
-        const atom = ATOM_BY_Z.get(nd.atomicNumber);
+    const negAssigned = new Uint8Array(n);
+    // Dynamically assign -1 one atom at a time (at most -1 per atom), preferring terminal O/S/N
+    // whose neighbor center still retains enough other terminal double-bond partners to satisfy its valence.
+    while (remainingNeg > 0) {
+      let bestIdx = -1;
+      let bestScore = -Infinity;
+
+      for (let i = 0; i < n; i++) {
+        if (negAssigned[i]) continue;
+        const selfDeficit = targetValence[i] - degrees[i];
+        if (selfDeficit <= 0) continue;
+
+        const atom = ATOM_BY_Z.get(nodes[i].atomicNumber);
         const en = atom?.electronegativity ?? 1.5;
         const isTerminal = degrees[i] === 1 ? 1 : 0;
-        const hasDeficit = targetValence[i] - degrees[i] > 0 ? 1 : 0;
-        // Prefer terminal O/S/N with deficit (e.g. O- in OH-, SO4 2-, CO3 2-, NO3-, ClO-)
-        const score = hasDeficit * 100 + isTerminal * 20 + en * 10;
-        return { i, score };
-      })
-      .sort((a, b) => b.score - a.score);
 
-    for (const c of candidates) {
-      if (remainingNeg <= 0) break;
-      if (targetValence[c.i] > degrees[c.i]) {
-        targetValence[c.i] -= 1;
-        remainingNeg--;
+        let canKeepNeighborSatisfied = 1;
+        if (isTerminal) {
+          const ei = adjEdges[i][0];
+          const [u, v] = edgeEndpoints[ei];
+          const p = u === i ? v : u;
+          if (!METAL_CATIONS.has(nodes[p].atomicNumber)) {
+            const pDef = Math.max(0, targetValence[p] - degrees[p]);
+            let otherTermCap = 0;
+            for (const pei of adjEdges[p]) {
+              const [pu, pv] = edgeEndpoints[pei];
+              const t = pu === p ? pv : pu;
+              if (t === i) continue;
+              if (degrees[t] === 1 && !METAL_CATIONS.has(nodes[t].atomicNumber)) {
+                otherTermCap += Math.min(2, Math.max(0, targetValence[t] - degrees[t]));
+              }
+            }
+            canKeepNeighborSatisfied = otherTermCap >= pDef ? 1 : 0;
+          }
+        }
+
+        const score =
+          canKeepNeighborSatisfied * 1000 +
+          isTerminal * 100 +
+          en * 10 +
+          selfDeficit;
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
       }
+
+      if (bestIdx === -1) break;
+      negAssigned[bestIdx] = 1;
+      targetValence[bestIdx] -= 1;
+      remainingNeg--;
     }
+    unabsorbedNeg = remainingNeg;
     // Special cases for N-centered anions:
     // - NO3- (N is formal +1, so 2 O's are -1 to sum to net -1)
     // - N3- (central N is formal +1, so both terminal N's are -1: [N=N+=N]-)
@@ -823,8 +941,8 @@ export function deduceBondOrders<T extends SimpleEdge>(
     }
   }
 
+  let bestResidual = deficits.reduce((a, b) => a + b, 0);
   if (activeEdges.length > 0) {
-    let bestResidual = deficits.reduce((a, b) => a + b, 0);
     let bestOrders = orders.slice();
     let steps = 0;
     const MAX_STEPS = 4000;
@@ -867,9 +985,325 @@ export function deduceBondOrders<T extends SimpleEdge>(
     }
   }
 
-  return cleanEdges.map((e, i) => ({
+  return {
+    edges: cleanEdges.map((e, i) => ({
+      ...e,
+      order: (orders[i] === 3 ? 3 : orders[i] === 2 ? 2 : 1) as 1 | 2 | 3,
+    })),
+    residual: bestResidual,
+    unabsorbedNeg,
+  };
+}
+
+function distributeAcrossVariableMetals<
+  TNode extends SimpleNode,
+  TEdge extends SimpleEdge,
+>(
+  components: GraphComponent<TNode, TEdge>[],
+  charges: (number | null)[],
+  remaining: number,
+  requireAllowedValence = false
+): number {
+  if (remaining === 0) return 0;
+  const varMetalIndices: number[] = [];
+  for (let k = 0; k < components.length; k++) {
+    if (
+      components[k].nodes.length === 1 &&
+      VARIABLE_VALENCE_METALS.has(components[k].nodes[0].atomicNumber)
+    ) {
+      varMetalIndices.push(k);
+    }
+  }
+  if (varMetalIndices.length === 0) return remaining;
+
+  const step = remaining > 0 ? 1 : -1;
+  while (remaining !== 0) {
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+
+    for (const idx of varMetalIndices) {
+      const z = components[idx].nodes[0].atomicNumber;
+      const atom = ATOM_BY_Z.get(z);
+      const maxOx = atom?.max_valence ?? 6;
+      const cur = charges[idx] ?? 0;
+      const next = cur + step;
+      if (next < 1 || next > maxOx) continue;
+
+      const isAllowedNext = atom?.allowed_valences.includes(next) ? 1 : 0;
+      if (requireAllowedValence && isAllowedNext === 0) continue;
+      const balanceScore = step > 0 ? -cur : cur;
+      const score = isAllowedNext * 100 + balanceScore;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = idx;
+      }
+    }
+
+    if (bestIdx === -1) break;
+    charges[bestIdx] = (charges[bestIdx] ?? 0) + step;
+    remaining -= step;
+  }
+
+  return remaining;
+}
+
+/**
+ * Infers per-component formal charges summing to `globalCharge` for multi-component solutions.
+ * Enables accurate per-component bond order deduction, H saturation, and VSEPR 3D geometry.
+ */
+export function inferComponentCharges<
+  TNode extends SimpleNode,
+  TEdge extends SimpleEdge,
+>(components: GraphComponent<TNode, TEdge>[], globalCharge = 0): number[] {
+  const kCount = components.length;
+  if (kCount === 0) return [];
+  if (kCount === 1) return [globalCharge];
+
+  const charges: (number | null)[] = new Array(kCount).fill(null);
+  const satisfiedNeutral = new Array<boolean>(kCount).fill(false);
+
+  // Step 1 & 2 & 3: classify each component independently
+  for (let k = 0; k < kCount; k++) {
+    const comp = components[k];
+    if (comp.nodes.length === 1) {
+      const z = comp.nodes[0].atomicNumber;
+      if (z in FIXED_MONATOMIC_CATION_CHARGE) {
+        charges[k] = FIXED_MONATOMIC_CATION_CHARGE[z];
+      } else if (HALOGENS.has(z)) {
+        charges[k] = -1;
+      } else if (ATOM_BY_Z.get(z)?.is_noble_gas) {
+        charges[k] = 0;
+      }
+      // Monatomic nonmetals (H, O, S, N, C, P, Se) remain null for residual balancing
+      continue;
+    }
+
+    // Step 2: Forced polyatomic centers (NH4+, H3O+, BH4-, AlH4-, PH4+)
+    const idToIdx = new Map<string, number>();
+    comp.nodes.forEach((nd, i) => idToIdx.set(nd.id, i));
+    const adjList: number[][] = Array.from({ length: comp.nodes.length }, () => []);
+    for (const e of comp.edges) {
+      const u = idToIdx.get(e.source);
+      const v = idToIdx.get(e.target);
+      if (u !== undefined && v !== undefined) {
+        adjList[u].push(v);
+        adjList[v].push(u);
+      }
+    }
+
+    let forcedCharge = 0;
+    for (let i = 0; i < comp.nodes.length; i++) {
+      const z = comp.nodes[i].atomicNumber;
+      const deg = adjList[i].length;
+      const hasTerminalO = adjList[i].some(
+        (nb) => comp.nodes[nb].atomicNumber === 8 && adjList[nb].length === 1
+      );
+      const hasAnyO = adjList[i].some((nb) => comp.nodes[nb].atomicNumber === 8);
+      if (z === 7 && deg === 4 && !hasTerminalO) forcedCharge += 1;
+      else if (z === 8 && deg === 3) forcedCharge += 1;
+      else if ((z === 5 || z === 13) && deg === 4) forcedCharge -= 1;
+      else if (z === 15 && deg === 4 && !hasAnyO) forcedCharge += 1;
+    }
+
+    if (forcedCharge !== 0) {
+      charges[k] = forcedCharge;
+      continue;
+    }
+
+    // Step 3: Valence-deficit check for polyatomic species
+    const res0 = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, 0);
+    if (res0.residual === 0) {
+      charges[k] = 0;
+      satisfiedNeutral[k] = true;
+    } else {
+      let bestQ = 0;
+      let bestRes = res0.residual;
+      for (const candidateQ of [-1, -2, -3, 1]) {
+        const res = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, candidateQ);
+        if (res.residual === 0 && res.unabsorbedNeg === 0) {
+          bestQ = candidateQ;
+          bestRes = 0;
+          break;
+        }
+        if (res.residual < bestRes && res.unabsorbedNeg === 0) {
+          bestRes = res.residual;
+          bestQ = candidateQ;
+        }
+      }
+      charges[k] = bestQ;
+    }
+  }
+
+  // Step 4: Reconcile remaining = globalCharge - sum(assigned)
+  let assignedSum = 0;
+  const nullIndices: number[] = [];
+  for (let k = 0; k < kCount; k++) {
+    if (charges[k] === null) nullIndices.push(k);
+    else assignedSum += charges[k]!;
+  }
+  let remaining = globalCharge - assignedSum;
+
+  // 4a. Assign remaining to unassigned monatomic nonmetals first
+  if (nullIndices.length > 0) {
+    if (nullIndices.length === 1) {
+      charges[nullIndices[0]] = remaining;
+      remaining = 0;
+    } else if (remaining % nullIndices.length === 0) {
+      const share = remaining / nullIndices.length;
+      for (const idx of nullIndices) {
+        charges[idx] = share;
+      }
+      remaining = 0;
+    } else {
+      const base = Math.trunc(remaining / nullIndices.length);
+      let rem = remaining - base * nullIndices.length;
+      for (const idx of nullIndices) {
+        const delta = rem === 0 ? 0 : rem > 0 ? 1 : -1;
+        charges[idx] = base + delta;
+        rem -= delta;
+      }
+      remaining = 0;
+    }
+  }
+
+  // 4b. Variable-valence monatomic transition metals (allowed oxidation states first, e.g. Fe3+ in FeCl3 + H2O, Cu+ in CuCl + H2O)
+  if (remaining !== 0) {
+    remaining = distributeAcrossVariableMetals(components, charges, remaining, true);
+  }
+
+  // 4c. Distribute any leftover charge across satisfiedNeutral polyatomic components (e.g. SO3 -> SO3 2-, H2O -> H3O+)
+  if (remaining !== 0) {
+    const neutralIndices = [];
+    for (let k = 0; k < kCount; k++) {
+      if (satisfiedNeutral[k]) neutralIndices.push(k);
+    }
+
+    if (neutralIndices.length === 1) {
+      charges[neutralIndices[0]] = (charges[neutralIndices[0]] ?? 0) + remaining;
+      remaining = 0;
+    } else if (neutralIndices.length > 1) {
+      // Rank candidates by chemical suitability for absorbing `remaining`
+      const ranked = neutralIndices
+        .map((idx) => {
+          const comp = components[idx];
+          const test = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, remaining);
+          const hasHyperOxy = comp.nodes.some((nd) =>
+            nd.atomicNumber === 16 || nd.atomicNumber === 15 || nd.atomicNumber === 17 ||
+            nd.atomicNumber === 35 || nd.atomicNumber === 53 || nd.atomicNumber === 24 ||
+            nd.atomicNumber === 25
+          );
+          const hasProtonatable = comp.nodes.some(
+            (nd) => nd.atomicNumber === 7 || nd.atomicNumber === 8 || nd.atomicNumber === 15
+          );
+          let score = 0;
+          if (remaining < 0) {
+            if (test.residual === 0 && test.unabsorbedNeg === 0) score += 100;
+            if (hasHyperOxy) score += 20;
+            if (comp.nodes.every((nd) => nd.atomicNumber === 8)) score += 10; // O2 -> O2 2-
+          } else {
+            if (hasProtonatable) score += 20;
+          }
+          return { idx, score };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      if (ranked[0].score > ranked[1].score) {
+        charges[ranked[0].idx] = (charges[ranked[0].idx] ?? 0) + remaining;
+        remaining = 0;
+      } else if (remaining % neutralIndices.length === 0) {
+        const share = remaining / neutralIndices.length;
+        for (const idx of neutralIndices) {
+          charges[idx] = (charges[idx] ?? 0) + share;
+        }
+        remaining = 0;
+      } else {
+        const delta = remaining > 0 ? 1 : -1;
+        for (const { idx } of ranked) {
+          if (remaining === 0) break;
+          charges[idx] = (charges[idx] ?? 0) + delta;
+          remaining -= delta;
+        }
+      }
+    }
+  }
+
+  // Fallback: relax allowed_valences restriction on variable-valence metals if charge remains
+  if (remaining !== 0) {
+    remaining = distributeAcrossVariableMetals(components, charges, remaining, false);
+  }
+
+  // 4d. Final polyatomic charge reconciliation (e.g. higher-charge polyanions like P2O7^4-)
+  if (remaining !== 0) {
+    const polyIndices: number[] = [];
+    for (let k = 0; k < kCount; k++) {
+      if (components[k].nodes.length >= 2) polyIndices.push(k);
+    }
+    const step = remaining > 0 ? 1 : -1;
+    while (remaining !== 0 && polyIndices.length > 0) {
+      let bestIdx = -1;
+      let bestImprovement = -Infinity;
+      for (const idx of polyIndices) {
+        const comp = components[idx];
+        const curQ = charges[idx] ?? 0;
+        const curRes = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, curQ);
+        const nextRes = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, curQ + step);
+        if (nextRes.unabsorbedNeg > 0) continue;
+        const curPenalty = curRes.residual + curRes.unabsorbedNeg * 10;
+        const nextPenalty = nextRes.residual + nextRes.unabsorbedNeg * 10;
+        const improvement = curPenalty - nextPenalty;
+        if (improvement > bestImprovement) {
+          bestImprovement = improvement;
+          bestIdx = idx;
+        }
+      }
+      if (bestIdx === -1 || bestImprovement < 0) break;
+      charges[bestIdx] = (charges[bestIdx] ?? 0) + step;
+      remaining -= step;
+    }
+  }
+
+  return charges.map((c) => c ?? 0);
+}
+
+/**
+ * Automatic bond-order deduction (1, 2, or 3) from pure connectivity + total charge.
+ * Handles organics, aromatics (Kekulé alternating double bonds), carbonyls, alkynes,
+ * hypervalent oxyacids (H2SO4, H3PO4, SO2, SO3), CO, O2, N2, O3, and polyatomic ions
+ * (SO4 2-, CO3 2-, NO3 -, OH-, NH4+, H3O+, ClO-, S2O3 2-), including multi-component solutions.
+ */
+export function deduceBondOrders<T extends SimpleEdge>(
+  nodes: SimpleNode[],
+  edges: T[],
+  charge = 0
+): T[] {
+  const cleanEdges = sanitizeEdges(nodes, edges);
+  if (nodes.length <= 1 || cleanEdges.length === 0) {
+    return cleanEdges.map((e) => ({ ...e, order: 1 as const }));
+  }
+
+  const components = getConnectedComponents(nodes, cleanEdges);
+  if (components.length <= 1) {
+    return deduceBondOrdersSingleWithResidual(nodes, cleanEdges, charge).edges;
+  }
+
+  const compCharges = inferComponentCharges(components, charge);
+  const orderByRef = new Map<T, 1 | 2 | 3>();
+  for (let k = 0; k < components.length; k++) {
+    const comp = components[k];
+    if (comp.edges.length === 0) continue;
+    const { edges: deduced } = deduceBondOrdersSingleWithResidual(
+      comp.nodes,
+      comp.edges,
+      compCharges[k]
+    );
+    for (let i = 0; i < comp.edges.length; i++) {
+      orderByRef.set(comp.edges[i], deduced[i].order);
+    }
+  }
+
+  return cleanEdges.map((e) => ({
     ...e,
-    order: (orders[i] === 3 ? 3 : orders[i] === 2 ? 2 : 1) as 1 | 2 | 3,
+    order: orderByRef.get(e) ?? (1 as const),
   }));
 }
 
@@ -998,12 +1432,393 @@ function findHeavyIsomorphismWithHConstraint(
   return backtrack(0) ? Array.from(mapping) : null;
 }
 
+function saturateComponentLayerB(
+  compNodes: GraphNode[],
+  compEdges: GraphEdge[],
+  compCharge: number,
+  extraH: Map<string, number>
+): void {
+  if (compNodes.length === 0) return;
+
+  // Classic diatomic triple-bonded ions (CN-, NO+) are already valence-complete without H
+  if (compNodes.length === 2 && compEdges.length === 1) {
+    const z0 = compNodes[0].atomicNumber;
+    const z1 = compNodes[1].atomicNumber;
+    const isCN = (z0 === 6 && z1 === 7) || (z0 === 7 && z1 === 6);
+    const isNO = (z0 === 7 && z1 === 8) || (z0 === 8 && z1 === 7);
+    if ((isCN && compCharge === -1) || (isNO && compCharge === 1)) {
+      return;
+    }
+  }
+
+  const degreeMap = new Map<string, number>();
+  const adjMap = new Map<string, string[]>();
+  for (const n of compNodes) {
+    degreeMap.set(n.id, 0);
+    adjMap.set(n.id, []);
+  }
+  for (const e of compEdges) {
+    degreeMap.set(e.source, (degreeMap.get(e.source) ?? 0) + 1);
+    degreeMap.set(e.target, (degreeMap.get(e.target) ?? 0) + 1);
+    adjMap.get(e.source)!.push(e.target);
+    adjMap.get(e.target)!.push(e.source);
+  }
+
+  const nodeById = new Map(compNodes.map((n) => [n.id, n]));
+  const reservedDoubleO = new Set<string>();
+  const doubleBondValencePenalty = new Map<string, number>();
+
+  const addPenalty = (id: string, amt: number) => {
+    doubleBondValencePenalty.set(id, (doubleBondValencePenalty.get(id) ?? 0) + amt);
+  };
+
+  // Detect terminal =O centers (carboxyls, esters, amides, oxyacids, oxoanions, metal oxo complexes)
+  for (const p of compNodes) {
+    const neighIds = adjMap.get(p.id) ?? [];
+    const termOs = neighIds.filter((nid) => {
+      const nb = nodeById.get(nid);
+      return nb?.atomicNumber === 8 && (degreeMap.get(nid) ?? 0) === 1;
+    });
+    if (termOs.length === 0) continue;
+
+    const z = p.atomicNumber;
+    const hasHeavyN = neighIds.some((nid) => nodeById.get(nid)?.atomicNumber === 7);
+    const totalO = neighIds.filter((nid) => nodeById.get(nid)?.atomicNumber === 8).length;
+
+    let reserveCount = 0;
+    if (z === 6 && (totalO >= 2 || hasHeavyN)) {
+      reserveCount = 1;
+    } else if (z === 16 && termOs.length >= 2) {
+      reserveCount = Math.min(2, termOs.length);
+    } else if (z === 15 && termOs.length >= 1) {
+      reserveCount = 1;
+    } else if (z === 7 && termOs.length >= 2) {
+      reserveCount = Math.min(2, termOs.length);
+    } else if ((z === 17 || z === 35 || z === 53) && termOs.length >= 2) {
+      reserveCount = termOs.length - 1;
+    } else if (z === 22 || z === 23 || z === 24 || z === 25) {
+      reserveCount = termOs.length;
+    }
+
+    for (let k = 0; k < reserveCount; k++) {
+      reservedDoubleO.add(termOs[k]);
+      addPenalty(p.id, 1); // consumes 1 extra valence on center for the double bond
+    }
+  }
+
+  for (const n of compNodes) {
+    if (!SATURABLE_H_ELEMENTS.has(n.atomicNumber)) continue;
+    if (reservedDoubleO.has(n.id)) continue;
+
+    const neighIds = adjMap.get(n.id) ?? [];
+    const deg = degreeMap.get(n.id) ?? 0;
+
+    let defVal = getDefaultValence(n.atomicNumber);
+    // Coordinate amine ligand bonded to Pt / transition metal (e.g. Cisplatin Pt-N -> Pt-NH3)
+    if (
+      n.atomicNumber === 7 &&
+      deg === 1 &&
+      neighIds.some((nid) => {
+        const nb = nodeById.get(nid);
+        return nb ? METAL_CATIONS.has(nb.atomicNumber) : false;
+      })
+    ) {
+      defVal = 4;
+    }
+
+    const penalty = doubleBondValencePenalty.get(n.id) ?? 0;
+    const missing = Math.max(0, defVal - deg - penalty);
+    if (missing > 0) extraH.set(n.id, missing);
+  }
+
+  // Adjust for component charge: negative charge prefers most electronegative atoms (O, S, N, halogens) first
+  if (compCharge < 0) {
+    let rem = -compCharge;
+    const negOrder = compNodes
+      .slice()
+      .sort(
+        (a, b) =>
+          (ATOM_BY_Z.get(b.atomicNumber)?.electronegativity ?? 0) -
+          (ATOM_BY_Z.get(a.atomicNumber)?.electronegativity ?? 0)
+      );
+    for (const n of negOrder) {
+      if (rem <= 0) break;
+      const cur = extraH.get(n.id) ?? 0;
+      if (cur > 0) {
+        extraH.set(n.id, cur - 1);
+        rem--;
+      }
+    }
+  } else if (compCharge > 0) {
+    let rem = compCharge;
+    for (const n of compNodes) {
+      if (rem <= 0) break;
+      if (n.atomicNumber === 7 || n.atomicNumber === 8 || n.atomicNumber === 15) {
+        const maxPosVal = n.atomicNumber === 8 ? 3 : 4;
+        const used =
+          (degreeMap.get(n.id) ?? 0) +
+          (extraH.get(n.id) ?? 0) +
+          (doubleBondValencePenalty.get(n.id) ?? 0);
+        const cap = Math.max(0, maxPosVal - used);
+        if (cap > 0) {
+          const add = Math.min(rem, cap);
+          extraH.set(n.id, (extraH.get(n.id) ?? 0) + add);
+          rem -= add;
+        }
+      }
+    }
+  }
+}
+
+function hasAcidicOxoOrCarboxylGroup(compNodes: SimpleNode[], compEdges: SimpleEdge[]): boolean {
+  const adj = buildAdjIndices(compNodes, compEdges);
+  for (let i = 0; i < compNodes.length; i++) {
+    const z = compNodes[i].atomicNumber;
+    const neigh = adj[i];
+    const termOs = neigh.filter((nb) => compNodes[nb].atomicNumber === 8 && adj[nb].length === 1);
+    if (termOs.length === 0) continue;
+    if (z === 6) {
+      const oCount = neigh.filter((nb) => compNodes[nb].atomicNumber === 8).length;
+      if (oCount >= 2) return true;
+    }
+    if (z === 16 || z === 15 || z === 7 || z === 17 || z === 35 || z === 53 || z === 24 || z === 25) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isCarbonFreeOrOxoPolyatomic(compNodes: SimpleNode[], compEdges: SimpleEdge[]): boolean {
+  const hasC = compNodes.some((nd) => nd.atomicNumber === 6);
+  if (!hasC) return true;
+  if (compNodes.length === 2 && compEdges.length === 1) {
+    const zs = compNodes.map((nd) => nd.atomicNumber);
+    if (zs.includes(6) && zs.includes(7)) return true; // CN-
+  }
+  const adj = buildAdjIndices(compNodes, compEdges);
+  return compNodes.every((nd, i) => {
+    if (nd.atomicNumber !== 6) return true;
+    const oCount = adj[i].filter((nb) => compNodes[nb].atomicNumber === 8).length;
+    return adj[i].length >= 3 && oCount >= 2;
+  });
+}
+
+function inferLayerBChargesForSaturation<
+  TNode extends SimpleNode,
+  TEdge extends SimpleEdge,
+>(components: GraphComponent<TNode, TEdge>[], globalCharge = 0): number[] {
+  const kCount = components.length;
+  if (kCount === 0) return [];
+  if (kCount === 1) return [globalCharge];
+
+  const charges: (number | null)[] = new Array(kCount).fill(null);
+  let hasAnyCationOrNegGlobal = globalCharge < 0;
+
+  // Step 1 & 2: Monatomic ions, noble gases, and forced polyatomic centers
+  for (let k = 0; k < kCount; k++) {
+    const comp = components[k];
+    if (comp.nodes.length === 1) {
+      const z = comp.nodes[0].atomicNumber;
+      if (z in FIXED_MONATOMIC_CATION_CHARGE) {
+        charges[k] = FIXED_MONATOMIC_CATION_CHARGE[z];
+        hasAnyCationOrNegGlobal = true;
+      } else if (HALOGENS.has(z)) {
+        charges[k] = -1;
+      } else if (ATOM_BY_Z.get(z)?.is_noble_gas) {
+        charges[k] = 0;
+      } else if (METAL_CATIONS.has(z) || VARIABLE_VALENCE_METALS.has(z)) {
+        hasAnyCationOrNegGlobal = true;
+      }
+      continue;
+    }
+
+    const adjList = buildAdjIndices(comp.nodes, comp.edges);
+    let forcedCharge = 0;
+    for (let i = 0; i < comp.nodes.length; i++) {
+      const z = comp.nodes[i].atomicNumber;
+      const deg = adjList[i].length;
+      const hasTerminalO = adjList[i].some(
+        (nb) => comp.nodes[nb].atomicNumber === 8 && adjList[nb].length === 1
+      );
+      const hasAnyO = adjList[i].some((nb) => comp.nodes[nb].atomicNumber === 8);
+      if (z === 7 && deg === 4 && !hasTerminalO) forcedCharge += 1;
+      else if (z === 8 && deg === 3) forcedCharge += 1;
+      else if ((z === 5 || z === 13) && deg === 4) forcedCharge -= 1;
+      else if (z === 15 && deg === 4 && !hasAnyO) forcedCharge += 1;
+    }
+    if (forcedCharge !== 0) {
+      charges[k] = forcedCharge;
+      if (forcedCharge > 0) hasAnyCationOrNegGlobal = true;
+    }
+  }
+
+  // Step 3: Carbon-free inorganic oxoanions/anions when counter-cations or negative charge exist
+  if (hasAnyCationOrNegGlobal) {
+    for (let k = 0; k < kCount; k++) {
+      if (charges[k] !== null) continue;
+      const comp = components[k];
+      if (comp.nodes.length <= 1) continue;
+      if (comp.nodes.some((nd) => nd.atomicNumber === 6)) continue;
+
+      const res0 = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, 0);
+      if (res0.residual > 0) {
+        for (const candidateQ of [-1, -2, -3]) {
+          const res = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, candidateQ);
+          if (res.residual === 0 && res.unabsorbedNeg === 0) {
+            charges[k] = candidateQ;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  let assignedSum = 0;
+  for (let k = 0; k < kCount; k++) {
+    if (charges[k] !== null) assignedSum += charges[k]!;
+  }
+  let remaining = globalCharge - assignedSum;
+
+  // Step 4a: Negative remaining charge -> distribute to anion-capable components (never spurious C2^2-)
+  if (remaining < 0) {
+    const candidates: { idx: number; tier: number; cap: number }[] = [];
+    for (let k = 0; k < kCount; k++) {
+      if (charges[k] !== null) continue;
+      const comp = components[k];
+      if (comp.nodes.length === 1) {
+        const z = comp.nodes[0].atomicNumber;
+        if (METAL_CATIONS.has(z) || VARIABLE_VALENCE_METALS.has(z)) continue;
+        candidates.push({ idx: k, tier: 100, cap: Math.max(1, getDefaultValence(z)) });
+        continue;
+      }
+
+      let cleanNegCap = 0;
+      let hadRes0Deficit = false;
+      if (isCarbonFreeOrOxoPolyatomic(comp.nodes, comp.edges)) {
+        const res0 = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, 0);
+        hadRes0Deficit = res0.residual > 0;
+        for (const candidateQ of [-3, -2, -1]) {
+          const res = deduceBondOrdersSingleWithResidual(comp.nodes, comp.edges, candidateQ);
+          if (res.residual === 0 && res.unabsorbedNeg === 0) {
+            cleanNegCap = -candidateQ;
+            break;
+          }
+        }
+      }
+      if (cleanNegCap > 0) {
+        candidates.push({ idx: k, tier: hadRes0Deficit ? 350 : 300, cap: cleanNegCap });
+      } else if (hasAcidicOxoOrCarboxylGroup(comp.nodes, comp.edges)) {
+        candidates.push({ idx: k, tier: 200, cap: 1 });
+      } else if (
+        comp.nodes.some(
+          (nd) =>
+            nd.atomicNumber === 8 ||
+            nd.atomicNumber === 16 ||
+            nd.atomicNumber === 7 ||
+            nd.atomicNumber === 15
+        )
+      ) {
+        candidates.push({ idx: k, tier: 50, cap: 1 });
+      } else {
+        candidates.push({ idx: k, tier: 10, cap: 1 });
+      }
+    }
+
+    const tiers = Array.from(new Set(candidates.map((c) => c.tier))).sort((a, b) => b - a);
+    for (const tier of tiers) {
+      if (remaining >= 0) break;
+      const group = candidates.filter((c) => c.tier === tier);
+      let progressed = true;
+      while (remaining < 0 && progressed) {
+        progressed = false;
+        for (const c of group) {
+          if (remaining >= 0) break;
+          const curNeg = -(charges[c.idx] ?? 0);
+          if (curNeg < c.cap) {
+            charges[c.idx] = (charges[c.idx] ?? 0) - 1;
+            remaining += 1;
+            progressed = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Step 4b: Positive remaining charge -> unfixed metals, variable-valence metals, then protonatable N/P/O
+  if (remaining > 0) {
+    const unfixedMetals: number[] = [];
+    for (let k = 0; k < kCount; k++) {
+      if (charges[k] !== null) continue;
+      if (components[k].nodes.length === 1) {
+        const z = components[k].nodes[0].atomicNumber;
+        if (METAL_CATIONS.has(z) || VARIABLE_VALENCE_METALS.has(z)) {
+          unfixedMetals.push(k);
+        }
+      }
+    }
+    if (unfixedMetals.length > 0) {
+      const base = Math.floor(remaining / unfixedMetals.length);
+      let rem = remaining - base * unfixedMetals.length;
+      for (const idx of unfixedMetals) {
+        const extra = rem > 0 ? 1 : 0;
+        charges[idx] = base + extra;
+        rem -= extra;
+      }
+      remaining = 0;
+    }
+  }
+
+  if (remaining > 0) {
+    remaining = distributeAcrossVariableMetals(components, charges, remaining);
+  }
+
+  if (remaining > 0) {
+    const protCandidates: { idx: number; tier: number; cap: number }[] = [];
+    for (let k = 0; k < kCount; k++) {
+      if (charges[k] !== null) continue;
+      const comp = components[k];
+      let nCount = 0;
+      let pCount = 0;
+      let oCount = 0;
+      for (const nd of comp.nodes) {
+        if (nd.atomicNumber === 7) nCount++;
+        else if (nd.atomicNumber === 15) pCount++;
+        else if (nd.atomicNumber === 8) oCount++;
+      }
+      if (nCount > 0) protCandidates.push({ idx: k, tier: 30, cap: nCount });
+      else if (pCount > 0) protCandidates.push({ idx: k, tier: 20, cap: pCount });
+      else if (oCount > 0) protCandidates.push({ idx: k, tier: 10, cap: oCount });
+    }
+    const tiers = Array.from(new Set(protCandidates.map((c) => c.tier))).sort((a, b) => b - a);
+    for (const tier of tiers) {
+      if (remaining <= 0) break;
+      const group = protCandidates.filter((c) => c.tier === tier);
+      let progressed = true;
+      while (remaining > 0 && progressed) {
+        progressed = false;
+        for (const c of group) {
+          if (remaining <= 0) break;
+          const curPos = charges[c.idx] ?? 0;
+          if (curPos < c.cap) {
+            charges[c.idx] = curPos + 1;
+            remaining -= 1;
+            progressed = true;
+          }
+        }
+      }
+    }
+  }
+
+  return charges.map((c) => c ?? 0);
+}
+
 /**
  * Helper to saturate open valences with Hydrogens ("Compléter les H").
  * Layer A: If `catalog` is provided, matches the workbench's heavy-atom skeleton against known molecules
  * (stepping cleanly through unsaturated -> saturated forms like Benzene -> Cyclohexane, Acetylene -> Ethylene -> Ethane,
  * and handling complex pharmaceuticals like Paracetamol/Aspirin/Caffeine accurately without corrupting finished ions/oxides).
- * Layer B: Upgraded pure chemical fallback handling carbonyls (=O), carboxyls, amides, oxyacids, and coordinate amines.
+ * Layer B: Upgraded pure chemical fallback handling carbonyls (=O), carboxyls, amides, oxyacids, coordinate amines,
+ * and per-component multi-fragment solutions.
  */
 export function saturateWithHydrogens(
   nodes: GraphNode[],
@@ -1064,7 +1879,7 @@ export function saturateWithHydrogens(
         }
         hasMoreHydrogenation = candidates.length > 1;
       } else {
-        // If current full graph already equals an exact catalog molecule (e.g. SO4 2-, CO2, MnO4-), do not corrupt it
+        // If current full graph already equals an exact catalog molecule (e.g. SO4 2-, CO2, MnO4-, Na+ + Cl-), do not corrupt it
         const fullHash = computeCanonicalGraphHash(nodes, cleanEdges, charge);
         if (catalog.some((m) => m.canonical_graph_hash === fullHash)) {
           return { nodes, edges: cleanEdges, addedCount: 0, hasMoreHydrogenation: false };
@@ -1073,114 +1888,23 @@ export function saturateWithHydrogens(
     }
   }
 
-  // --- Layer B: Pure chemical fallback (when catalog is omitted or skeleton is freeform) ---
+  // --- Layer B: Pure chemical fallback (per-component when disconnected) ---
   if (extraH.size === 0) {
-    const degreeMap = new Map<string, number>();
-    const adjMap = new Map<string, string[]>();
-    for (const n of nodes) {
-      degreeMap.set(n.id, 0);
-      adjMap.set(n.id, []);
-    }
-    for (const e of cleanEdges) {
-      degreeMap.set(e.source, (degreeMap.get(e.source) ?? 0) + 1);
-      degreeMap.set(e.target, (degreeMap.get(e.target) ?? 0) + 1);
-      adjMap.get(e.source)!.push(e.target);
-      adjMap.get(e.target)!.push(e.source);
-    }
-
-    const nodeById = new Map(nodes.map((n) => [n.id, n]));
-    const reservedDoubleO = new Set<string>();
-    const doubleBondValencePenalty = new Map<string, number>();
-
-    const addPenalty = (id: string, amt: number) => {
-      doubleBondValencePenalty.set(id, (doubleBondValencePenalty.get(id) ?? 0) + amt);
-    };
-
-    // Detect terminal =O centers (carboxyls, esters, amides, oxyacids, oxoanions, metal oxo complexes)
-    for (const p of nodes) {
-      const neighIds = adjMap.get(p.id) ?? [];
-      const termOs = neighIds.filter((nid) => {
-        const nb = nodeById.get(nid);
-        return nb?.atomicNumber === 8 && (degreeMap.get(nid) ?? 0) === 1;
-      });
-      if (termOs.length === 0) continue;
-
-      const z = p.atomicNumber;
-      const hasHeavyN = neighIds.some((nid) => nodeById.get(nid)?.atomicNumber === 7);
-      const totalO = neighIds.filter((nid) => nodeById.get(nid)?.atomicNumber === 8).length;
-
-      let reserveCount = 0;
-      if (z === 6 && (totalO >= 2 || hasHeavyN)) {
-        reserveCount = 1;
-      } else if (z === 16 && termOs.length >= 2) {
-        reserveCount = Math.min(2, termOs.length);
-      } else if (z === 15 && termOs.length >= 1) {
-        reserveCount = 1;
-      } else if (z === 7 && termOs.length >= 2) {
-        reserveCount = Math.min(2, termOs.length);
-      } else if ((z === 17 || z === 35 || z === 53) && termOs.length >= 2) {
-        reserveCount = termOs.length - 1;
-      } else if (z === 22 || z === 23 || z === 24 || z === 25) {
-        reserveCount = termOs.length;
-      }
-
-      for (let k = 0; k < reserveCount; k++) {
-        reservedDoubleO.add(termOs[k]);
-        addPenalty(p.id, 1); // consumes 1 extra valence on center for the double bond
-      }
-    }
-
-    for (const n of nodes) {
-      if (!SATURABLE_H_ELEMENTS.has(n.atomicNumber)) continue;
-      if (reservedDoubleO.has(n.id)) continue;
-
-      const neighIds = adjMap.get(n.id) ?? [];
-      const deg = degreeMap.get(n.id) ?? 0;
-
-      let defVal = getDefaultValence(n.atomicNumber);
-      // Coordinate amine ligand bonded to Pt / transition metal (e.g. Cisplatin Pt-N -> Pt-NH3)
-      if (
-        n.atomicNumber === 7 &&
-        deg === 1 &&
-        neighIds.some((nid) => {
-          const nb = nodeById.get(nid);
-          return nb ? METAL_CATIONS.has(nb.atomicNumber) : false;
-        })
-      ) {
-        defVal = 4;
-      }
-
-      const penalty = doubleBondValencePenalty.get(n.id) ?? 0;
-      const missing = Math.max(0, defVal - deg - penalty);
-      if (missing > 0) extraH.set(n.id, missing);
-    }
-
-    // Adjust for global charge: negative charge prefers most electronegative atoms (O, S, N, halogens) first
-    if (charge < 0) {
-      let rem = -charge;
-      const negOrder = nodes
-        .slice()
-        .sort(
-          (a, b) =>
-            (ATOM_BY_Z.get(b.atomicNumber)?.electronegativity ?? 0) -
-            (ATOM_BY_Z.get(a.atomicNumber)?.electronegativity ?? 0)
-        );
-      for (const n of negOrder) {
-        if (rem <= 0) break;
-        const cur = extraH.get(n.id) ?? 0;
-        if (cur > 0) {
-          extraH.set(n.id, cur - 1);
-          rem--;
+    const components = getConnectedComponents(nodes, cleanEdges);
+    if (components.length <= 1) {
+      saturateComponentLayerB(nodes, cleanEdges, charge, extraH);
+    } else {
+      const compCharges = inferLayerBChargesForSaturation(components, charge);
+      for (let k = 0; k < components.length; k++) {
+        const comp = components[k];
+        const cq = compCharges[k];
+        if (comp.nodes.length === 1) {
+          const z = comp.nodes[0].atomicNumber;
+          if (METAL_CATIONS.has(z) || (cq < 0 && HALOGENS.has(z))) {
+            continue;
+          }
         }
-      }
-    } else if (charge > 0) {
-      let rem = charge;
-      for (const n of nodes) {
-        if (rem <= 0) break;
-        if (n.atomicNumber === 7 || n.atomicNumber === 8 || n.atomicNumber === 15) {
-          extraH.set(n.id, (extraH.get(n.id) ?? 0) + 1);
-          rem--;
-        }
+        saturateComponentLayerB(comp.nodes, comp.edges, cq, extraH);
       }
     }
   }
@@ -1252,4 +1976,18 @@ export function parseRawMoleculeGraph(
 
   const edges = deduceBondOrders(nodes, rawEdges, charge);
   return { nodes, edges };
+}
+
+/**
+ * Matches a workbench graph (single molecule or multi-component solution) against a hash-indexed catalog.
+ */
+export function matchMoleculeGraph(
+  nodes: SimpleNode[],
+  edges: SimpleEdge[],
+  charge: number,
+  byHash: ReadonlyMap<string, MoleculeDefinition>
+): MoleculeDefinition | null {
+  if (nodes.length === 0) return null;
+  const hash = computeCanonicalGraphHash(nodes, edges, charge);
+  return byHash.get(hash) ?? null;
 }

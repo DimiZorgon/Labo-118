@@ -132,38 +132,46 @@ export function AtomMesh({
             : '#18181b';
 
   const outlineScale = isDragged || isLinkSource || isSnapTarget ? radius * 1.16 : radius * 1.075;
+  const needsHitSphere = interactive && radius < 0.56;
+
+  const pointerHandlers = interactive
+    ? {
+        onClick: onAtomClick
+          ? (e: ThreeEvent<MouseEvent>) => {
+              e.stopPropagation();
+              onAtomClick(id, e);
+            }
+          : undefined,
+        onContextMenu: onAtomContextMenu
+          ? (e: ThreeEvent<MouseEvent>) => {
+              e.stopPropagation();
+              e.nativeEvent.preventDefault();
+              onAtomContextMenu(id, e);
+            }
+          : undefined,
+        onPointerDown: onAtomPointerDown
+          ? (e: ThreeEvent<PointerEvent>) => {
+              e.stopPropagation();
+              onAtomPointerDown(id, e);
+            }
+          : undefined,
+      }
+    : {};
 
   return (
     <group ref={groupRef}>
+      {/* Zone de frappe tactile élargie pour les petits atomes (ex: H = 0.38) */}
+      {needsHitSphere && (
+        <mesh geometry={unitSphereGeo} scale={0.56} {...pointerHandlers}>
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+
       {/* Bille principale mate/stylisée CPK */}
       <mesh
         geometry={unitSphereGeo}
         scale={radius}
-        onClick={
-          interactive && onAtomClick
-            ? (e) => {
-                e.stopPropagation();
-                onAtomClick(id, e);
-              }
-            : undefined
-        }
-        onContextMenu={
-          interactive && onAtomContextMenu
-            ? (e) => {
-                e.stopPropagation();
-                e.nativeEvent.preventDefault();
-                onAtomContextMenu(id, e);
-              }
-            : undefined
-        }
-        onPointerDown={
-          interactive && onAtomPointerDown
-            ? (e) => {
-                e.stopPropagation();
-                onAtomPointerDown(id, e);
-              }
-            : undefined
-        }
+        {...(!needsHitSphere ? pointerHandlers : {})}
       >
         <meshStandardMaterial color={color} roughness={0.5} metalness={0.08} />
       </mesh>

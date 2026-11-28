@@ -14,6 +14,43 @@
   --neo-shadow: 3px 3px 0px #18181b;
   --neo-shadow-sm: 2px 2px 0px #18181b;
   --neo-shadow-lg: 5px 5px 0px #18181b;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+@utility safe-top {
+  padding-top: var(--safe-top);
+}
+
+@utility safe-right {
+  padding-right: var(--safe-right);
+}
+
+@utility safe-bottom {
+  padding-bottom: var(--safe-bottom);
+}
+
+@utility safe-left {
+  padding-left: var(--safe-left);
+}
+
+@utility safe-x {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
+@utility safe-y {
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+}
+
+@utility safe-area-shell {
+  padding-top: var(--safe-top);
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
 }
 
 @layer base {
@@ -21,8 +58,11 @@
   body,
   #root {
     height: 100%;
+    max-width: 100%;
     margin: 0;
     padding: 0;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     background-color: var(--paper-bg);
     color: var(--ink);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -88,21 +128,35 @@
     color: var(--ink);
   }
 
+  .touch-target {
+    min-inline-size: 2.375rem;
+    min-block-size: 2.375rem;
+  }
+
+  .neo-btn,
+  .touch-target {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   @media (pointer: coarse) {
-    .neo-btn {
+    .neo-btn,
+    .touch-target {
       min-inline-size: 2.75rem;
       min-block-size: 2.75rem;
     }
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .neo-btn {
+    .neo-btn,
+    .touch-hover-lift {
       transition: transform 110ms ease, box-shadow 110ms ease, background-color 120ms ease;
     }
   }
 
-  @media (hover: hover) {
-    .neo-btn:not([aria-disabled="true"]):not(:disabled):hover {
+  @media (hover: hover) and (pointer: fine) {
+    .neo-btn:not([aria-disabled="true"]):not(:disabled):hover,
+    .touch-hover-lift:not([aria-disabled="true"]):not(:disabled):hover {
       transform: translate(-1px, -1px);
       box-shadow: 4px 4px 0px var(--ink);
     }
@@ -276,6 +330,14 @@
   padding: 0 !important;
   border: 0 !important;
   white-space: nowrap !important;
+}
+
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
 }
 
 @media (forced-colors: active) {

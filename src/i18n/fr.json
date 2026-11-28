@@ -22,7 +22,14 @@
     "settings": "Paramètres",
     "atomsUnit": "atomes",
     "moleculesUnit": "molécules",
-    "period": "Période {n}"
+    "period": "Période {n}",
+    "mainNavLabel": "Vues principales",
+    "claimableMissionsAria": "{count} mission(s) à réclamer",
+    "claimPassiveTitle": "Récolter la recharge passive de Nₐ",
+    "naCurrencyTitle": "Constante d’Avogadro (Nₐ) — monnaie d’indices",
+    "dailyDoneTitle": "Molécule du jour réussie !",
+    "dailyAvailableTitle": "Défi Molécule du jour disponible !",
+    "dailyLockedTitle": "Défi du jour (débloqué en Période 3)"
   },
   "difficulty": {
     "title": "Choisissez votre style de chimiste",
@@ -59,15 +66,21 @@
       "neutral": "Neutre",
       "removeElectron": "Retirer un électron (charge +1, cation)",
       "addElectron": "Ajouter un électron (charge −1, anion)",
-      "resetCharge": "Réinitialiser la charge à neutre (0)"
+      "resetCharge": "Réinitialiser la charge à neutre (0)",
+      "more": "Plus",
+      "moreLabel": "Plus d'outils et charge ionique",
+      "cancelLinkShort": "Annuler ({symbol})"
     },
     "dock": {
       "title": "Atomes débloqués",
-      "searchPlaceholder": "Chercher (ex: C, Oxygène...)",
+      "searchPlaceholder": "Chercher un atome ou un élément...",
       "allPeriods": "Toutes",
       "allFamilies": "Toutes les familles",
       "periodShort": "P{n}",
-      "empty": "Aucun atome ne correspond au filtre."
+      "empty": "Aucun atome ne correspond au filtre.",
+      "openPicker": "Atomes",
+      "closePicker": "Fermer le sélecteur d'atomes",
+      "activeAtom": "Atome actif : {symbol}"
     },
     "status": {
       "empty": "Cliquez sur la feuille 3D pour poser un atome",
@@ -79,6 +92,8 @@
       "freeAssembly": "Assemblage libre",
       "disconnected": "Fragments séparés — utilisez Déplacer ou Lier",
       "missionReady": "Mission prête : {title}",
+      "missionReadyShort": "Mission prête",
+      "dismissBanner": "Masquer l'info",
       "shortcuts": "1–4 : outils · H : +H · R : recentrer · Ctrl+Z : annuler",
       "alreadySaturated": "Toutes les valences usuelles sont déjà saturées.",
       "moreHydrogenation": "+{count} H ajoutés — cliquez encore sur « Compléter les H » pour hydrogéner davantage.",
@@ -101,6 +116,7 @@
     "useFree": "Utiliser l'indice gratuit",
     "buy": "Débloquer ({cost} Nₐ)",
     "newTarget": "Autre molécule",
+    "newTargetTitle": "Choisir une autre molécule non découverte",
     "notEnoughNa": "Solde Nₐ insuffisant"
   },
   "discovery": {
@@ -138,6 +154,7 @@
     "inert": "Inerte (gaz noble)",
     "discoveredWith": "Molécules découvertes avec {symbol}",
     "noneDiscoveredWith": "Aucune molécule contenant cet élément n'a encore été découverte.",
+    "atomMoleculeProgress": "{found} molécule(s) découverte(s) avec cet atome · {missing} encore réalisable(s) avec vos atomes débloqués.",
     "useInLab": "Utiliser {symbol} au labo",
     "unlockNow": "Débloquer {symbol} maintenant (+{na} Nₐ)",
     "requiresPeriod": "Requiert d'abord l'accès à la Période {period}.",
@@ -159,9 +176,11 @@
   "codex": {
     "title": "Codex des Molécules",
     "subtitle": "{found} / {total} molécules découvertes · Les familles d'isomères de constitution sont regroupées en accordéons.",
-    "searchPlaceholder": "Rechercher par nom, formule (ex: H2O, Aspirine)...",
+    "searchPlaceholder": "Rechercher par nom ou formule...",
     "filterAll": "Toutes",
     "filterDiscovered": "Découvertes",
+    "showDiscovered": "Afficher les découvertes",
+    "hideDiscovered": "Masquer les découvertes",
     "filterIons": "Ions",
     "filterIsomers": "Isomères",
     "filterRings": "Cycles",
@@ -174,7 +193,12 @@
     "empty": "Aucune molécule ne correspond à vos filtres actuels.",
     "undiscovered": "Molécule non découverte",
     "loadInLab": "Recharger dans le labo",
-    "rotate3d": "3D · Faire pivoter"
+    "rotate3d": "3D · Faire pivoter",
+    "searchLabel": "Rechercher une molécule",
+    "atomFilterLabel": "Filtrer par atome",
+    "badgeIon": "Ion",
+    "badgeRing": "Cycle",
+    "badgeStereoisomers": "+Stéréoisomères"
   },
   "missions": {
     "title": "Missions & Badges",
@@ -187,6 +211,7 @@
     "claimedHeading": "Missions accomplies ({count})",
     "claim": "Réclamer",
     "unlocksAtom": "Débloque {symbol} ({name})",
+    "moleculeProgress": "Codex : {progress} / {target} molécules",
     "nobleBadgesTitle": "Les 7 Badges des Gaz Nobles",
     "achievementsHeading": "Succès du laboratoire ({unlocked}/{total})"
   },
@@ -199,6 +224,17 @@
     "completed": "Défi du jour relevé ! Revenez demain pour entretenir votre série.",
     "streak": "Série actuelle : {count} jour(s)",
     "goToLab": "Construire dans le labo"
+  },
+  "quiz": {
+    "title": "Quel est son nom ?",
+    "edition": "Quiz 3D du {date}",
+    "instruction": "Identifiez la molécule affichée en 3D.",
+    "previewLabel": "Structure moléculaire secrète en 3D",
+    "answerLabel": "Saisissez son nom ou sa formule",
+    "answerPlaceholder": "Nom ou formule",
+    "incorrect": "Ce n'est pas la bonne réponse. Essayez encore.",
+    "correct": "Bonne réponse !",
+    "submit": "Valider"
   },
   "settings": {
     "title": "Paramètres",

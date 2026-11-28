@@ -9,22 +9,27 @@ import {
   computeCanonicalGraphHash,
   computeDisplayFormula,
   deduceBondOrders,
-  isConnectedGraph,
   parseRawMoleculeGraph,
   saturateWithHydrogens,
 } from '../engine/chemistry';
 import { solveMoleculeGeometry3D } from '../engine/geometry3d';
 import {
+  ATOM_DISCOVERY_REWARD_NA,
   calculatePassiveNaAvailable,
   computeCurrentPeriod,
   computeDailyStreak,
+  DAILY_MOLECULE_REWARD_NA,
   evaluateAchievement,
   evaluateMissionProgress,
   getDailyMoleculeForDate,
   getFreeHintRemainingMs,
+  getQuizMoleculeForDate,
   getTodayIsoDate,
   HINT_COSTS,
+  isMoleculeCraftable,
+  isQuizAnswerCorrect,
   pickHintTargetMolecule,
+  QUIZ_3D_REWARD_NA,
 } from '../engine/progression';
 import type {
   ActiveTool,
@@ -132,6 +137,9 @@ interface GameState {
   activeHint: HintState | null;
   dailyStreak: number;
   completedDailyDates: string[];
+  completedQuizDates: string[];
+  quizChallengeDate: string | null;
+  quizMoleculeId: string | null;
 
   // Modals / feedback
   pendingDiscovery: DiscoveryEvent | null;
@@ -173,6 +181,8 @@ interface GameState {
   // Actions — Progression, Missions, Hints & Economy
   claimMission: (missionId: string) => boolean;
   claimPassiveNa: () => number;
+  ensureQuizChallenge: () => string;
+  submitQuizAnswer: (answer: string) => boolean;
   ensureHintTarget: (forceNew?: boolean) => void;
   unlockNextHintTier: (useFree: boolean) => boolean;
   exportSaveData: () => string;
@@ -187,9 +197,6 @@ function evaluateWorkbenchMatch(
 ): { formula: string; matched: MoleculeDefinition | null } {
   if (nodes.length === 0) return { formula: '', matched: null };
   const formula = computeDisplayFormula(nodes, charge);
-  if (!isConnectedGraph(nodes, edges)) {
-    return { formula, matched: null };
-  }
   const hash = computeCanonicalGraphHash(nodes, edges, charge);
   const matched = MOLECULE_BY_HASH.get(hash) ?? null;
   return { formula: matched ? matched.formula : formula, matched };
@@ -208,6 +215,7 @@ export const useGameStore = create<GameState>()(
           discoveredMolecules: discoveredSet,
           currentPeriod,
           dailyCompletionsCount: state.completedDailyDates.length,
+          quizCompletionsCount: state.completedQuizDates.length,
         };
 
         const newlyUnlockedAch: string[] = [];
@@ -278,7 +286,7 @@ export const useGameStore = create<GameState>()(
             !prev.completedDailyDates.includes(today);
 
           if (isNew || isDailyHit) {
-            const rewardNa = (isNew ? matched.reward_na : 0) + (isDailyHit ? 100 : 0);
+            const rewardNa = (isNew ? matched.reward_na : 0) + (isDailyHit ? DAILY_MOLECULE_REWARD_NA : 0);
             nextNa += rewardNa;
 
             if (isNew) {
@@ -358,6 +366,9 @@ export const useGameStore = create<GameState>()(
         activeHint: null,
         dailyStreak: 0,
         completedDailyDates: [],
+        completedQuizDates: [],
+        quizChallengeDate: null,
+        quizMoleculeId: null,
 
         pendingDiscovery: null,
         toasts: [],
@@ -773,16 +784,22 @@ export const useGameStore = create<GameState>()(
               discoveredMolecules: new Set(Object.keys(state.discoveredMolecules)),
               currentPeriod,
               dailyCompletionsCount: state.completedDailyDates.length,
+              quizCompletionsCount: state.completedQuizDates.length,
             },
             MOLECULES
           );
           if (!progress.isComplete) return false;
 
-          const nextUnlocked =
+          const isNewAtomUnlocked =
             mission.reward_atomic_number !== null &&
-            !state.unlockedAtoms.includes(mission.reward_atomic_number)
-              ? [...state.unlockedAtoms, mission.reward_atomic_number].sort((a, b) => a - b)
-              : state.unlockedAtoms;
+            !state.unlockedAtoms.includes(mission.reward_atomic_number);
+
+          const nextUnlocked = isNewAtomUnlocked
+            ? [...state.unlockedAtoms, mission.reward_atomic_number!].sort((a, b) => a - b)
+            : state.unlockedAtoms;
+
+          const atomRewardNa = isNewAtomUnlocked ? ATOM_DISCOVERY_REWARD_NA : 0;
+          const totalRewardNa = mission.reward_na + atomRewardNa;
 
           const nextClaimed = [...state.claimedMissions, missionId];
           const unlockedAtomObj =
@@ -799,7 +816,7 @@ export const useGameStore = create<GameState>()(
           set({
             unlockedAtoms: nextUnlocked,
             claimedMissions: nextClaimed,
-            naBalance: state.naBalance + mission.reward_na,
+            naBalance: state.naBalance + totalRewardNa,
           });
 
           if (mission.is_period_gate && unlockedAtomObj) {
@@ -812,8 +829,8 @@ export const useGameStore = create<GameState>()(
               title: t('toasts.nobleEarned', { name: atomName }, state.locale),
               body:
                 unlockedAtomObj.atomic_number === 118
-                  ? t('toasts.tableCompleted', { na: mission.reward_na }, state.locale)
-                  : `${t('toasts.periodUnlocked', { period: nextPeriodNum, na: mission.reward_na }, state.locale)}${
+                  ? t('toasts.tableCompleted', { na: totalRewardNa }, state.locale)
+                  : `${t('toasts.periodUnlocked', { period: nextPeriodNum, na: totalRewardNa }, state.locale)}${
                       nextPeriodNum === 3 ? t('toasts.period3Bonus', undefined, state.locale) : ''
                     }`,
               tone: 'noble',
@@ -825,7 +842,7 @@ export const useGameStore = create<GameState>()(
                 { symbol: unlockedAtomObj.symbol, name: getAtomName(unlockedAtomObj, state.locale) },
                 state.locale
               ),
-              body: `+${mission.reward_na} Nₐ`,
+              body: `+${totalRewardNa} Nₐ`,
               tone: 'success',
             });
           }
@@ -849,6 +866,54 @@ export const useGameStore = create<GameState>()(
             tone: 'success',
           });
           return available;
+        },
+
+        ensureQuizChallenge: () => {
+          const state = get();
+          const today = getTodayIsoDate();
+          if (
+            state.quizChallengeDate === today &&
+            state.quizMoleculeId &&
+            MOLECULE_BY_ID.has(state.quizMoleculeId)
+          ) {
+            return state.quizMoleculeId;
+          }
+
+          const molecule = getQuizMoleculeForDate(today, new Set(state.unlockedAtoms), MOLECULES);
+          set({ quizChallengeDate: today, quizMoleculeId: molecule.id });
+          return molecule.id;
+        },
+
+        submitQuizAnswer: (answer) => {
+          const state = get();
+          const today = getTodayIsoDate();
+          if (state.completedQuizDates.includes(today)) return false;
+
+          const moleculeId =
+            state.quizChallengeDate === today && state.quizMoleculeId
+              ? state.quizMoleculeId
+              : get().ensureQuizChallenge();
+          const molecule = MOLECULE_BY_ID.get(moleculeId);
+          if (!molecule) {
+            throw new Error(`Quiz 3D challenge references unknown molecule "${moleculeId}".`);
+          }
+          if (!isQuizAnswerCorrect(answer, molecule)) {
+            soundEngine.playSoftReject();
+            return false;
+          }
+
+          set({
+            completedQuizDates: [...state.completedQuizDates, today],
+            naBalance: state.naBalance + QUIZ_3D_REWARD_NA,
+          });
+          soundEngine.playMissionComplete();
+          get().pushToast({
+            title: t('quiz.correct', undefined, state.locale),
+            body: `+${QUIZ_3D_REWARD_NA} Nₐ`,
+            tone: 'success',
+          });
+          checkAchievementsAndMissions();
+          return true;
         },
 
         ensureHintTarget: (forceNew = false) => {
@@ -930,6 +995,9 @@ export const useGameStore = create<GameState>()(
                 lastFreeHintAt: s.lastFreeHintAt,
                 dailyStreak: s.dailyStreak,
                 completedDailyDates: s.completedDailyDates,
+                completedQuizDates: s.completedQuizDates,
+                quizChallengeDate: s.quizChallengeDate,
+                quizMoleculeId: s.quizMoleculeId,
               },
             },
             null,
@@ -1009,6 +1077,35 @@ export const useGameStore = create<GameState>()(
                   )
                 ).sort()
               : [];
+            const completedQuizDates = Array.isArray(payload.completedQuizDates)
+              ? Array.from(
+                  new Set(
+                    payload.completedQuizDates.filter(
+                      (d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+                    )
+                  )
+                ).sort()
+              : [];
+            const quizChallengeDate =
+              typeof payload.quizChallengeDate === 'string' &&
+              /^\d{4}-\d{2}-\d{2}$/.test(payload.quizChallengeDate)
+                ? payload.quizChallengeDate
+                : null;
+            const importedUnlockedAtoms = new Set(unlockedAtoms);
+            const importedQuizMolecule =
+              typeof payload.quizMoleculeId === 'string'
+                ? MOLECULE_BY_ID.get(payload.quizMoleculeId)
+                : undefined;
+            const quizMoleculeId =
+              importedQuizMolecule &&
+              quizChallengeDate &&
+              isMoleculeCraftable(
+                importedQuizMolecule,
+                importedUnlockedAtoms,
+                computeCurrentPeriod(importedUnlockedAtoms)
+              )
+                ? importedQuizMolecule.id
+                : null;
 
             const naBalance =
               typeof payload.naBalance === 'number' && Number.isFinite(payload.naBalance)
@@ -1055,6 +1152,9 @@ export const useGameStore = create<GameState>()(
               lastFreeHintAt,
               activeHint: null,
               completedDailyDates,
+              completedQuizDates,
+              quizChallengeDate: quizMoleculeId ? quizChallengeDate : null,
+              quizMoleculeId,
               dailyStreak: computeDailyStreak(completedDailyDates, getTodayIsoDate()),
               pendingDiscovery: null,
             });
@@ -1094,6 +1194,9 @@ export const useGameStore = create<GameState>()(
             activeHint: null,
             dailyStreak: 0,
             completedDailyDates: [],
+            completedQuizDates: [],
+            quizChallengeDate: null,
+            quizMoleculeId: null,
             pendingDiscovery: null,
             hasChosenDifficulty: false,
           });
@@ -1117,6 +1220,9 @@ export const useGameStore = create<GameState>()(
         lastFreeHintAt: state.lastFreeHintAt,
         dailyStreak: state.dailyStreak,
         completedDailyDates: state.completedDailyDates,
+        completedQuizDates: state.completedQuizDates,
+        quizChallengeDate: state.quizChallengeDate,
+        quizMoleculeId: state.quizMoleculeId,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {

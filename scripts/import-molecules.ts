@@ -8,11 +8,20 @@ import {
   computeDisplayFormula,
   computeHillFormula,
   deduceBondOrders,
+  getConnectedComponents,
+  getMaxBondCapacity,
   hasRing,
-  isConnectedGraph,
   parseRawMoleculeGraph,
 } from '../src/engine/chemistry';
 import type { AcademicInfo, MoleculeGraphJSON } from '../src/types/chemistry';
+
+const TIER_REWARD_NA: Record<number, number> = {
+  1: 1,
+  2: 2,
+  3: 3,
+  4: 5,
+  5: 8,
+};
 
 export interface ImportRawMolecule {
   slug?: string;
@@ -20,6 +29,7 @@ export interface ImportRawMolecule {
   name_en?: string;
   formula?: string;
   charge?: number;
+  is_solution?: boolean;
   graph?: MoleculeGraphJSON;
   fun_description_fr?: string;
   academic_info_json?: Partial<AcademicInfo>;
@@ -36,6 +46,7 @@ export interface ValidatedImportMolecule {
   graph_json: MoleculeGraphJSON;
   charge: number;
   is_ion: boolean;
+  is_solution: boolean;
   isomer_group_key: string | null;
   name_fr: string;
   name_en: string;
@@ -216,12 +227,15 @@ export function parseMoleculesCsv(csvText: string): ImportRawMolecule[] {
     const tierVal = get('difficulty_tier') ? Number(get('difficulty_tier')) : undefined;
     const chemFamily = get('chemical_family');
 
+    const solRaw = get('is_solution').toLowerCase();
+
     out.push({
       slug: get('slug') || undefined,
       name_fr: get('name_fr') || get('name') || get('name_en'),
       name_en: get('name_en') || undefined,
       formula: get('formula') || undefined,
       charge: Number.isFinite(chargeVal) ? chargeVal : 0,
+      is_solution: solRaw === 'true' ? true : solRaw === 'false' ? false : undefined,
       graph,
       fun_description_fr: get('fun_description_fr') || undefined,
       academic_info_json: chemFamily ? { chemical_family: chemFamily } : undefined,
@@ -283,13 +297,19 @@ export function processImportBatch(
     }
 
     const { nodes, edges } = parsed;
+    const components = getConnectedComponents(nodes, edges);
+    const isSolution = Boolean(raw.is_solution);
 
-    if (!isConnectedGraph(nodes, edges)) {
+    if (!isSolution && components.length !== 1) {
       rejected.push({ name: label, reason: 'Graphe non connexe (plusieurs fragments / sels disjoints)' });
       continue;
     }
+    if (isSolution && components.length < 2) {
+      rejected.push({ name: label, reason: 'Solution déclarée avec un seul fragment connexe' });
+      continue;
+    }
 
-    // Check valence coherence (reject aberrant degrees > max_valence + 1 or noble gas bonds)
+    // Check valence coherence (reject aberrant degrees > strict/counter-ion max or noble gas bonds)
     const degreeById = new Map<string, number>();
     for (const nd of nodes) degreeById.set(nd.id, 0);
     for (const e of edges) {
@@ -309,7 +329,10 @@ export function processImportBatch(
         valenceError = `Gaz noble inerte (${atom.symbol}) lié dans le graphe`;
         break;
       }
-      const allowedMax = atom.max_valence + (charge !== 0 ? 1 : 0);
+      const allowedMax = Math.max(
+        atom.max_valence + (charge !== 0 ? 1 : 0),
+        getMaxBondCapacity(nd.atomicNumber, 'strict', charge, isSolution)
+      );
       if (deg > allowedMax) {
         valenceError = `Valence aberrante sur ${atom.symbol} (degré ${deg} > max ${allowedMax})`;
         break;
@@ -340,12 +363,12 @@ export function processImportBatch(
       molarMass += atom.atomic_mass;
       if (atom.period > maxPeriod) maxPeriod = atom.period;
     }
-    const minPeriodRequired = charge !== 0 ? Math.max(3, maxPeriod) : maxPeriod;
+    const minPeriodRequired = charge !== 0 || isSolution ? Math.max(3, maxPeriod) : maxPeriod;
     const atomCount = nodes.length;
     const tier =
       raw.difficulty_tier ??
       (atomCount <= 4 ? 1 : atomCount <= 9 ? 2 : atomCount <= 16 ? 3 : atomCount <= 24 ? 4 : 5);
-    const rewardNa = raw.reward_na ?? Math.min(120, Math.max(15, 10 + atomCount * 3 + (ring ? 15 : 0)));
+    const rewardNa = raw.reward_na ?? (TIER_REWARD_NA[tier] ?? 2);
 
     const baseSlug = raw.slug || slugify(raw.name_en || raw.name_fr) || `mol-${hash.slice(-8)}`;
     let uniqueSlug = baseSlug;
@@ -366,6 +389,7 @@ export function processImportBatch(
       },
       charge,
       is_ion: charge !== 0,
+      is_solution: isSolution,
       isomer_group_key: null,
       name_fr: raw.name_fr,
       name_en: raw.name_en || raw.name_fr,
@@ -391,13 +415,14 @@ export function processImportBatch(
     });
   }
 
-  // Automatic constitutional isomer detection across the batch
+  // Automatic constitutional isomer detection across the batch (excluding multi-fragment solutions)
   const hillCounts = new Map<string, number>();
   for (const m of accepted) {
+    if (m.is_solution) continue;
     hillCounts.set(m.hill_formula, (hillCounts.get(m.hill_formula) ?? 0) + 1);
   }
   for (const m of accepted) {
-    if ((hillCounts.get(m.hill_formula) ?? 0) >= 2) {
+    if (!m.is_solution && (hillCounts.get(m.hill_formula) ?? 0) >= 2) {
       m.isomer_group_key = m.hill_formula;
     }
   }

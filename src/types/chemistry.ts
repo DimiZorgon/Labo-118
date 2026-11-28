@@ -89,6 +89,7 @@ export interface MoleculeDefinition {
   graph_json: MoleculeGraphJSON;
   charge: number;
   is_ion: boolean;
+  is_solution?: boolean;
   isomer_group_key: string | null;
   auto_unlock_isomers: AutoUnlockIsomer[] | null;
   name_fr: string;
@@ -112,6 +113,7 @@ export type MissionType =
   | 'discover_ion'
   | 'discover_ring'
   | 'daily_streak'
+  | 'quiz_3d'
   | 'total_molecules'
   | 'specific_molecule'
   | 'period_elements_count';
@@ -121,6 +123,7 @@ export interface MissionParams {
   atomicNumber?: number;
   moleculeSlug?: string;
   period?: number;
+  minimumMoleculeCount?: number;
 }
 
 export interface MissionDefinition {
@@ -165,7 +168,7 @@ export interface AchievementDefinition {
 
 export type ActiveTool = 'place' | 'move' | 'link' | 'erase';
 export type ActiveView = 'lab' | 'periodic' | 'codex' | 'missions';
-export type DiscoverySource = 'sandbox' | 'daily' | 'auto_isomer';
+export type DiscoverySource = 'sandbox' | 'daily' | 'auto_isomer' | 'quiz';
 
 export interface HintLevelInfo {
   level: 1 | 2 | 3;
@@ -191,4 +194,12 @@ export interface WorkbenchSnapshot {
   nodes: GraphNode[];
   edges: GraphEdge[];
   charge: number;
+}
+
+export interface PlayerProgressSnapshot {
+  unlockedAtoms: Set<number>;
+  discoveredMolecules: Set<string>;
+  currentPeriod: number;
+  dailyCompletionsCount: number;
+  quizCompletionsCount?: number;
 }

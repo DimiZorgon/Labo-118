@@ -1,4 +1,5 @@
 import { ATOM_BY_Z } from '../data/atoms';
+import { MOLECULE_BY_ID } from '../data/molecules';
 import type {
   AchievementDefinition,
   AtomElement,
@@ -100,9 +101,14 @@ export function getMissionText(
   let description = '';
 
   switch (mission.mission_type) {
-    case 'specific_molecule':
-      description = `Synthesize ${p.moleculeSlug?.toUpperCase() ?? 'the target molecule'} in the 3D lab to unlock ${rewardLabel}.`;
+    case 'specific_molecule': {
+      const targetMol = p.moleculeSlug ? MOLECULE_BY_ID.get(p.moleculeSlug) : undefined;
+      const molLabel = targetMol
+        ? `${targetMol.name_en} (${targetMol.formula})`
+        : p.moleculeSlug?.toUpperCase() ?? 'the target molecule';
+      description = `Synthesize ${molLabel} in the 3D lab to unlock ${rewardLabel}.`;
       break;
+    }
     case 'total_molecules':
       description = `Discover ${target} distinct molecule${target > 1 ? 's' : ''} in total to unlock ${rewardLabel}.`;
       break;
@@ -129,6 +135,9 @@ export function getMissionText(
         p.period && p.period > 0
           ? `Unlock ${target} elements from Period ${p.period} to unlock ${rewardLabel}.`
           : `Unlock ${target} elements across the periodic table to unlock ${rewardLabel}!`;
+      if (p.minimumMoleculeCount !== undefined) {
+        description += ` Also discover at least ${p.minimumMoleculeCount} molecules to complete the Codex.`;
+      }
       break;
     default:
       description = mission.description_fr;
@@ -153,6 +162,20 @@ const ACHIEVEMENT_EN: Record<string, { title: string; description: string }> = {
   diligent_daily: { title: 'Lab Regular', description: 'Complete 7 Daily Molecule challenges.' },
   pharmacist: { title: 'Head Pharmacist', description: 'Synthesize Paracetamol, Aspirin, or Caffeine.' },
   master_mendeleev: { title: 'Master of Mendeleev', description: 'Unlock all 118 elements of the periodic table!' },
+  codex_explorer: { title: 'Codex Explorer', description: 'Discover 50 distinct molecules in the lab.' },
+  codex_scholar: { title: 'Molecular Scholar', description: 'Discover 150 distinct molecules.' },
+  codex_savant: { title: 'Lab Savant', description: 'Discover 300 distinct molecules.' },
+  codex_grandmaster: { title: 'Living Encyclopedia', description: 'Discover all 550 molecules in the Codex!' },
+  organic_master: { title: 'Organic Grandmaster', description: 'Discover 50 molecules containing Carbon (C).' },
+  ion_master: { title: 'High Voltage', description: 'Discover 15 different ions (cations or anions).' },
+  ring_master: { title: 'Ring Architect', description: 'Discover 25 cyclic molecules.' },
+  isomer_master: { title: 'Isomer Master', description: 'Discover 10 constitutional isomer families.' },
+  genetic_code: { title: 'Genetic Code', description: 'Synthesize all 5 DNA & RNA nucleobases (A, G, C, T, U).' },
+  neurochemist: { title: 'Neurochemist', description: 'Synthesize 3 neurotransmitters (Dopamine, Serotonin, Adrenaline, Noradrenaline, Acetylcholine, or Histamine).' },
+  sweet_lab: { title: 'Sweet Alchemy', description: 'Synthesize both Glucose and Fructose (C₆H₁₂O₆ isomers).' },
+  nuclear_pioneer: { title: 'Nuclear Pioneer', description: 'Synthesize 3 actinide or superheavy compounds (e.g. UO₂, UF₆, PuO₂, ThO₂, RfCl₄, HsO₄…).' },
+  redox_master: { title: 'Redox Master', description: 'Synthesize 4 key redox species (Fe₂(SO₄)₃, K₂Cr₂O₇, KMnO₄, Na₂S₂O₃, S₄O₆²⁻, S₂O₈²⁻, I₃⁻, MnSO₄, Cr₂(SO₄)₃, or Ce(SO₄)₂).' },
+  periodic_alchemist: { title: 'Universal Alchemist', description: 'Discover at least 1 molecule for each of the 111 reactive elements!' },
 };
 
 export function getAchievementText(

@@ -22,7 +22,14 @@
     "settings": "Settings",
     "atomsUnit": "atoms",
     "moleculesUnit": "molecules",
-    "period": "Period {n}"
+    "period": "Period {n}",
+    "mainNavLabel": "Main views",
+    "claimableMissionsAria": "{count} mission(s) ready to claim",
+    "claimPassiveTitle": "Collect passive Nₐ recharge",
+    "naCurrencyTitle": "Avogadro constant (Nₐ) — hint currency",
+    "dailyDoneTitle": "Daily molecule completed!",
+    "dailyAvailableTitle": "Daily molecule challenge available!",
+    "dailyLockedTitle": "Daily challenge (unlocked in Period 3)"
   },
   "difficulty": {
     "title": "Choose your chemist mode",
@@ -59,15 +66,21 @@
       "neutral": "Neutral",
       "removeElectron": "Remove one electron (charge +1, cation)",
       "addElectron": "Add one electron (charge −1, anion)",
-      "resetCharge": "Reset charge to neutral (0)"
+      "resetCharge": "Reset charge to neutral (0)",
+      "more": "More",
+      "moreLabel": "More tools and ionic charge",
+      "cancelLinkShort": "Cancel ({symbol})"
     },
     "dock": {
       "title": "Unlocked atoms",
-      "searchPlaceholder": "Search (e.g. C, Oxygen...)",
+      "searchPlaceholder": "Search for an atom or element...",
       "allPeriods": "All",
       "allFamilies": "All families",
       "periodShort": "P{n}",
-      "empty": "No atoms match this filter."
+      "empty": "No atoms match this filter.",
+      "openPicker": "Atoms",
+      "closePicker": "Close atom picker",
+      "activeAtom": "Active atom: {symbol}"
     },
     "status": {
       "empty": "Click on the 3D sheet to place an atom",
@@ -79,6 +92,8 @@
       "freeAssembly": "Free assembly",
       "disconnected": "Separate fragments — use Move or Link to connect them",
       "missionReady": "Mission ready: {title}",
+      "missionReadyShort": "Mission ready",
+      "dismissBanner": "Dismiss tip",
       "shortcuts": "1–4: tools · H: Fill H · R: recenter · Ctrl+Z: undo",
       "alreadySaturated": "All standard valences are already saturated.",
       "moreHydrogenation": "+{count} H added — click « Fill H » again to hydrogenate further.",
@@ -101,6 +116,7 @@
     "useFree": "Use free hint",
     "buy": "Unlock ({cost} Nₐ)",
     "newTarget": "Another molecule",
+    "newTargetTitle": "Pick another undiscovered molecule",
     "notEnoughNa": "Not enough Nₐ"
   },
   "discovery": {
@@ -138,6 +154,7 @@
     "inert": "Inert (noble gas)",
     "discoveredWith": "Discovered molecules containing {symbol}",
     "noneDiscoveredWith": "No molecule containing this element has been discovered yet.",
+    "atomMoleculeProgress": "{found} molecule(s) discovered with this atom · {missing} more craftable with your unlocked atoms.",
     "useInLab": "Use {symbol} in lab",
     "unlockNow": "Unlock {symbol} now (+{na} Nₐ)",
     "requiresPeriod": "Requires unlocking Period {period} first.",
@@ -159,9 +176,11 @@
   "codex": {
     "title": "Molecule Codex",
     "subtitle": "{found} / {total} molecules discovered · Constitutional isomer families are grouped in accordions.",
-    "searchPlaceholder": "Search by name, formula (e.g. H2O, Aspirin)...",
+    "searchPlaceholder": "Search by name or formula...",
     "filterAll": "All",
     "filterDiscovered": "Discovered",
+    "showDiscovered": "Show discovered",
+    "hideDiscovered": "Hide discovered",
     "filterIons": "Ions",
     "filterIsomers": "Isomers",
     "filterRings": "Rings",
@@ -174,7 +193,12 @@
     "empty": "No molecules match your current filters.",
     "undiscovered": "Undiscovered molecule",
     "loadInLab": "Load in 3D lab",
-    "rotate3d": "3D · Drag to rotate"
+    "rotate3d": "3D · Drag to rotate",
+    "searchLabel": "Search a molecule",
+    "atomFilterLabel": "Filter by atom",
+    "badgeIon": "Ion",
+    "badgeRing": "Ring",
+    "badgeStereoisomers": "+Stereoisomers"
   },
   "missions": {
     "title": "Missions & Badges",
@@ -187,6 +211,7 @@
     "claimedHeading": "Completed missions ({count})",
     "claim": "Claim",
     "unlocksAtom": "Unlocks {symbol} ({name})",
+    "moleculeProgress": "Codex: {progress} / {target} molecules",
     "nobleBadgesTitle": "The 7 Noble Gas Badges",
     "achievementsHeading": "Lab achievements ({unlocked}/{total})"
   },
@@ -199,6 +224,17 @@
     "completed": "Daily challenge solved! Come back tomorrow to keep your streak alive.",
     "streak": "Current streak: {count} day(s)",
     "goToLab": "Build in lab"
+  },
+  "quiz": {
+    "title": "What is its name?",
+    "edition": "3D Quiz for {date}",
+    "instruction": "Identify the molecule shown in 3D.",
+    "previewLabel": "Secret 3D molecular structure",
+    "answerLabel": "Enter its name or formula",
+    "answerPlaceholder": "Name or formula",
+    "incorrect": "That is not the correct answer. Try again.",
+    "correct": "Correct!",
+    "submit": "Submit"
   },
   "settings": {
     "title": "Settings",
@@ -233,7 +269,9 @@
     "period3Bonus": " • Ions & Daily Challenge unlocked!",
     "elementUnlocked": "Element unlocked: {symbol} ({name})",
     "passiveClaimed": "+{amount} Nₐ collected!",
-    "passiveBody": "Passive lab recharge."
+    "passiveBody": "Passive lab recharge.",
+    "exportSuccess": "Save exported (JSON).",
+    "importSuccess": "Save data imported successfully!"
   },
   "errors": {
     "webglTitle": "3D view unavailable",

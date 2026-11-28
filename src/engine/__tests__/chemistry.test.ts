@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { ATOMS } from '../../data/atoms';
-import { MOLECULES, MOLECULE_BY_HASH, MOLECULE_BY_ID } from '../../data/molecules';
+import { MOLECULES, MOLECULE_BY_HASH, MOLECULE_BY_ID, TIER_REWARD_NA } from '../../data/molecules';
 import {
   canAcceptMoreBonds,
   computeCanonicalGraphHash,
   computeDisplayFormula,
   computeHillFormula,
   deduceBondOrders,
+  getConnectedComponents,
   getMaxBondCapacity,
   hasRing,
+  inferComponentCharges,
   isConnectedGraph,
+  matchMoleculeGraph,
   parseRawMoleculeGraph,
   saturateWithHydrogens,
 } from '../chemistry';
 import { getContrastTextColor } from '../../utils/colorContrast';
 import { splitFormulaAndCharge } from '../../utils/formatFormula';
-import type { GraphEdge, GraphNode } from '../../types/chemistry';
+import type { GraphEdge, GraphNode, MoleculeDefinition } from '../../types/chemistry';
 
 function makeNodes(symbols: string[]): GraphNode[] {
   return symbols.map((symbol, i) => {
@@ -287,8 +290,8 @@ describe('Seed Dataset Integrity (90+ Molecules & 118 Elements)', () => {
     }
   });
 
-  it('all seed molecules have unique slugs, unique canonical hashes, connected graphs, and are buildable in Strict mode', () => {
-    expect(MOLECULES.length).toBeGreaterThanOrEqual(75);
+  it('all seed molecules have unique slugs, unique canonical hashes, calibrated R1 rewards, valid solution invariants, and are buildable in Strict mode', () => {
+    expect(MOLECULES.length).toBeGreaterThanOrEqual(550);
     const slugs = new Set<string>();
     const hashes = new Set<string>();
 
@@ -298,8 +301,19 @@ describe('Seed Dataset Integrity (90+ Molecules & 118 Elements)', () => {
       slugs.add(m.slug);
       hashes.add(m.canonical_graph_hash);
 
+      expect(m.reward_na, `Uncalibrated reward_na on ${m.slug}`).toBe(
+        TIER_REWARD_NA[m.difficulty_tier as 1 | 2 | 3 | 4 | 5]
+      );
+
       const { nodes, edges } = parseRawMoleculeGraph(m.graph_json, m.charge);
-      expect(isConnectedGraph(nodes, edges), `Disconnected molecule: ${m.slug}`).toBe(true);
+      const components = getConnectedComponents(nodes, edges);
+      if (m.is_solution) {
+        expect(components.length, `Solution must have >= 2 components: ${m.slug}`).toBeGreaterThanOrEqual(2);
+        expect(m.isomer_group_key, `Solution must not enter isomer groups: ${m.slug}`).toBeNull();
+        expect(m.min_period_required, `Solution min_period_required < 3: ${m.slug}`).toBeGreaterThanOrEqual(3);
+      } else {
+        expect(isConnectedGraph(nodes, edges), `Disconnected molecule: ${m.slug}`).toBe(true);
+      }
       expect(m.atom_count).toBe(nodes.length);
       expect(m.academic_info_json.molar_mass).toBeGreaterThan(1);
 
@@ -313,7 +327,7 @@ describe('Seed Dataset Integrity (90+ Molecules & 118 Elements)', () => {
         expect(
           deg.get(n.id)!,
           `Node ${n.symbol} exceeds Strict mode cap in ${m.slug}`
-        ).toBeLessThanOrEqual(getMaxBondCapacity(n.atomicNumber, 'strict', m.charge));
+        ).toBeLessThanOrEqual(getMaxBondCapacity(n.atomicNumber, 'strict', m.charge, Boolean(m.is_solution)));
       }
     }
   });
@@ -332,11 +346,11 @@ describe('Chemistry Engine — Expanded Molecules, Ions & Smart H Autocompletion
     expect(MOLECULE_BY_ID.get('cro4-2minus')!.graph_json.edges.map((e) => e.order).sort()).toEqual([1, 1, 2, 2]);
   });
 
-  it('catalog-aware saturateWithHydrogens handles Benzene -> Cyclohexane, alkynes -> alkanes, Paracetamol, Cisplatin, and preserves finished ions', () => {
+  it('catalog-aware saturateWithHydrogens handles Benzene -> Cyclohexene -> Cyclohexane, alkynes -> alkanes, Paracetamol, Cisplatin, and preserves finished ions', () => {
     let uid = 0;
     const idGen = () => `cat_h_${uid++}`;
 
-    // 1. C6 ring -> click 1 = Benzene (6H), click 2 = Cyclohexane (12H)
+    // 1. C6 ring -> Benzene (6H) -> Cyclohexene (10H) -> Cyclohexane (12H)
     const c6Ring = makeNodes(['C', 'C', 'C', 'C', 'C', 'C']);
     const c6Edges = makeEdges([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]);
     const step1 = saturateWithHydrogens(c6Ring, c6Edges, 0, idGen, MOLECULES);
@@ -345,9 +359,14 @@ describe('Chemistry Engine — Expanded Molecules, Ions & Smart H Autocompletion
     expect(MOLECULE_BY_HASH.get(computeCanonicalGraphHash(step1.nodes, step1.edges, 0))?.slug).toBe('benzene');
 
     const step2 = saturateWithHydrogens(step1.nodes, step1.edges, 0, idGen, MOLECULES);
-    expect(step2.addedCount).toBe(6);
-    expect(step2.hasMoreHydrogenation).toBe(false);
-    expect(MOLECULE_BY_HASH.get(computeCanonicalGraphHash(step2.nodes, step2.edges, 0))?.slug).toBe('cyclohexane');
+    expect(step2.addedCount).toBe(4);
+    expect(step2.hasMoreHydrogenation).toBe(true);
+    expect(MOLECULE_BY_HASH.get(computeCanonicalGraphHash(step2.nodes, step2.edges, 0))?.slug).toBe('cyclohexene');
+
+    const step3 = saturateWithHydrogens(step2.nodes, step2.edges, 0, idGen, MOLECULES);
+    expect(step3.addedCount).toBe(2);
+    expect(step3.hasMoreHydrogenation).toBe(false);
+    expect(MOLECULE_BY_HASH.get(computeCanonicalGraphHash(step3.nodes, step3.edges, 0))?.slug).toBe('cyclohexane');
 
     // 2. C-C -> Acetylene -> Ethylene -> Ethane
     const cc = makeNodes(['C', 'C']);
@@ -401,5 +420,440 @@ describe('Chemistry Engine — Expanded Molecules, Ions & Smart H Autocompletion
     const h2so4 = saturateWithHydrogens(so4, so4Edges, 0, idGen);
     expect(h2so4.addedCount).toBe(2);
     expect(MOLECULE_BY_HASH.get(computeCanonicalGraphHash(h2so4.nodes, h2so4.edges, 0))?.slug).toBe('h2so4');
+  });
+});
+
+describe('Chemistry Engine — Multi-Component Solutions & Fragment Decomposition', () => {
+  it('getConnectedComponents decomposes disconnected graphs deterministically and filters noisy edges', () => {
+    expect(getConnectedComponents([], [])).toEqual([]);
+
+    const nodes = makeNodes(['O', 'H', 'H', 'Na', 'Cl']);
+    const edges: GraphEdge[] = [
+      ...makeEdges([[0, 1], [0, 2]]),
+      { id: 'loop', source: 'n3', target: 'n3', order: 1 },
+      { id: 'dup', source: 'n1', target: 'n0', order: 1 },
+      { id: 'dangling', source: 'n0', target: 'missing', order: 1 },
+    ];
+    const comps = getConnectedComponents(nodes, edges);
+    expect(comps).toHaveLength(3);
+    expect(comps[0].nodes.map((n) => n.id)).toEqual(['n0', 'n1', 'n2']);
+    expect(comps[0].edges).toHaveLength(2);
+    expect(comps[1].nodes.map((n) => n.id)).toEqual(['n3']);
+    expect(comps[1].edges).toHaveLength(0);
+    expect(comps[2].nodes.map((n) => n.id)).toEqual(['n4']);
+    expect(comps[2].edges).toHaveLength(0);
+  });
+
+  it('canAcceptMoreBonds allows counter-ion hypervalence (H3O+ in H2O + Cl-) only in multi-component solutions', () => {
+    const h2o = makeNodes(['O', 'H', 'H']);
+    const h2oEdges = makeEdges([[0, 1], [0, 2]]);
+    expect(canAcceptMoreBonds('n0', h2o, h2oEdges, 'strict', 0)).toBe(false);
+
+    const h2oCl = makeNodes(['O', 'H', 'H', 'Cl']);
+    expect(canAcceptMoreBonds('n0', h2oCl, h2oEdges, 'strict', 0)).toBe(true);
+
+    const bh3Na = makeNodes(['B', 'H', 'H', 'H', 'Na']);
+    const bh3Edges = makeEdges([[0, 1], [0, 2], [0, 3]]);
+    expect(canAcceptMoreBonds('n0', bh3Na, bh3Edges, 'strict', 0)).toBe(true);
+  });
+
+  it('inferComponentCharges & deduceBondOrders handle neutralized counter-ion pairs and multi-fragment solutions', () => {
+    // 1. Na+ + CN- -> triple bond on C≡N
+    const naCnNodes = makeNodes(['Na', 'C', 'N']);
+    const naCnEdges = deduceBondOrders(naCnNodes, makeEdges([[1, 2]]), 0);
+    expect(naCnEdges[0].order).toBe(3);
+
+    // 2. NO+ + Cl- -> triple bond on N≡O+
+    const noClNodes = makeNodes(['N', 'O', 'Cl']);
+    const noClEdges = deduceBondOrders(noClNodes, makeEdges([[0, 1]]), 0);
+    expect(noClEdges[0].order).toBe(3);
+
+    // 3. CO + H2O -> triple bond on C≡O
+    const coH2oNodes = makeNodes(['C', 'O', 'O', 'H', 'H']);
+    const coH2oEdges = deduceBondOrders(coH2oNodes, makeEdges([[0, 1], [2, 3], [2, 4]]), 0);
+    expect(coH2oEdges.map((e) => e.order)).toEqual([3, 1, 1]);
+
+    // 4. 2 Na+ + SO3^2- -> sulfite [1, 1, 2]
+    const na2So3Nodes = makeNodes(['Na', 'Na', 'S', 'O', 'O', 'O']);
+    const na2So3Edges = deduceBondOrders(na2So3Nodes, makeEdges([[2, 3], [2, 4], [2, 5]]), 0);
+    expect(na2So3Edges.map((e) => e.order).sort()).toEqual([1, 1, 2]);
+
+    // 5. Na+ + NO2- -> nitrite [1, 2]
+    const naNo2Nodes = makeNodes(['Na', 'N', 'O', 'O']);
+    const naNo2Edges = deduceBondOrders(naNo2Nodes, makeEdges([[1, 2], [1, 3]]), 0);
+    expect(naNo2Edges.map((e) => e.order).sort()).toEqual([1, 2]);
+
+    // 6. NH4+ + NO3- -> NH4+ all single, NO3- [1, 1, 2]
+    const nh4No3Nodes = makeNodes(['N', 'H', 'H', 'H', 'H', 'N', 'O', 'O', 'O']);
+    const nh4No3Edges = deduceBondOrders(
+      nh4No3Nodes,
+      makeEdges([[0, 1], [0, 2], [0, 3], [0, 4], [5, 6], [5, 7], [5, 8]]),
+      0
+    );
+    expect(nh4No3Edges.slice(0, 4).every((e) => e.order === 1)).toBe(true);
+    expect(nh4No3Edges.slice(4).map((e) => e.order).sort()).toEqual([1, 1, 2]);
+
+    // 7. 2 Na+ + H2O + SO3^2- -> [1, 1, 0, -2]
+    const hydratedSulfiteNodes = makeNodes(['Na', 'Na', 'O', 'H', 'H', 'S', 'O', 'O', 'O']);
+    const hydratedSulfiteEdges = makeEdges([[2, 3], [2, 4], [5, 6], [5, 7], [5, 8]]);
+    const comps = getConnectedComponents(hydratedSulfiteNodes, hydratedSulfiteEdges);
+    expect(inferComponentCharges(comps, 0)).toEqual([1, 1, 0, -2]);
+    const hydratedDeduced = deduceBondOrders(hydratedSulfiteNodes, hydratedSulfiteEdges, 0);
+    expect(hydratedDeduced.slice(2).map((e) => e.order).sort()).toEqual([1, 1, 2]);
+
+    // 8. H3O+ + Cl-, 2 H2O, Ca2+ + 2 Cl-, Na+ + Cl-
+    expect(
+      inferComponentCharges(
+        getConnectedComponents(makeNodes(['O', 'H', 'H', 'H', 'Cl']), makeEdges([[0, 1], [0, 2], [0, 3]])),
+        0
+      )
+    ).toEqual([1, -1]);
+    expect(
+      inferComponentCharges(
+        getConnectedComponents(makeNodes(['Ca', 'Cl', 'Cl']), []),
+        0
+      )
+    ).toEqual([2, -1, -1]);
+    expect(
+      inferComponentCharges(
+        getConnectedComponents(makeNodes(['Na', 'Cl']), []),
+        0
+      )
+    ).toEqual([1, -1]);
+  });
+
+  it('computeCanonicalGraphHash is permutation-invariant for identical disconnected components and distinguishes H3O+ + OH- from 2 H2O', () => {
+    // 3 Benzenes (12^3 = 1728 > old searchBudget 256): reversed node order must yield identical hash!
+    const benz = MOLECULE_BY_ID.get('benzene')!;
+    const bp = parseRawMoleculeGraph(benz.graph_json, 0);
+    const threeBenzNodes: GraphNode[] = [];
+    const threeBenzEdges: GraphEdge[] = [];
+    for (let copy = 0; copy < 3; copy++) {
+      for (const n of bp.nodes) {
+        threeBenzNodes.push({ ...n, id: `c${copy}_${n.id}`, position: [copy * 5, 0, 0] });
+      }
+      for (const e of bp.edges) {
+        threeBenzEdges.push({
+          ...e,
+          id: `c${copy}_${e.id}`,
+          source: `c${copy}_${e.source}`,
+          target: `c${copy}_${e.target}`,
+        });
+      }
+    }
+    const hBenzForward = computeCanonicalGraphHash(threeBenzNodes, threeBenzEdges, 0);
+    const revNodes = threeBenzNodes.slice().reverse().map((n, idx) => ({ ...n, id: `r_${idx}_${n.id}` }));
+    const idMap = new Map(threeBenzNodes.map((n, i) => [n.id, revNodes[threeBenzNodes.length - 1 - i].id]));
+    const revEdges = threeBenzEdges.slice().reverse().map((e, i) => ({
+      ...e,
+      id: `re_${i}`,
+      source: idMap.get(e.target)!,
+      target: idMap.get(e.source)!,
+    }));
+    expect(computeCanonicalGraphHash(revNodes, revEdges, 0)).toBe(hBenzForward);
+
+    // 6 H2O (6! = 720 > old searchBudget 256)
+    const sixWaterNodes: GraphNode[] = [];
+    const sixWaterEdges: GraphEdge[] = [];
+    for (let copy = 0; copy < 6; copy++) {
+      const base = copy * 3;
+      const wNodes = makeNodes(['O', 'H', 'H']).map((n, idx) => ({ ...n, id: `w${copy}_${idx}` }));
+      sixWaterNodes.push(...wNodes);
+      sixWaterEdges.push(
+        { id: `we_${base}_0`, source: wNodes[0].id, target: wNodes[1].id, order: 1 },
+        { id: `we_${base}_1`, source: wNodes[0].id, target: wNodes[2].id, order: 1 }
+      );
+    }
+    const h6Forward = computeCanonicalGraphHash(sixWaterNodes, sixWaterEdges, 0);
+    const h6Rev = computeCanonicalGraphHash(sixWaterNodes.slice().reverse(), sixWaterEdges.slice().reverse(), 0);
+    expect(h6Rev).toBe(h6Forward);
+
+    // 2 H2O vs H3O+ + OH- (both H4O2, charge 0)
+    const twoH2O = computeCanonicalGraphHash(
+      makeNodes(['O', 'H', 'H', 'O', 'H', 'H']),
+      makeEdges([[0, 1], [0, 2], [3, 4], [3, 5]]),
+      0
+    );
+    const h3oOh = computeCanonicalGraphHash(
+      makeNodes(['O', 'H', 'H', 'H', 'O', 'H']),
+      makeEdges([[0, 1], [0, 2], [0, 3], [4, 5]]),
+      0
+    );
+    expect(twoH2O).not.toBe(h3oOh);
+
+    // Na+ + Cl- (disconnected solution) vs NaCl (connected salt)
+    const naclSolid = MOLECULE_BY_ID.get('nacl')!;
+    const naclSolutionHash = computeCanonicalGraphHash(makeNodes(['Na', 'Cl']), [], 0);
+    expect(naclSolutionHash).not.toBe(naclSolid.canonical_graph_hash);
+  });
+
+  it('saturateWithHydrogens handles multi-component solutions accurately in Layer B and Layer A', () => {
+    let uid = 0;
+    const idGen = () => `sol_h_${uid++}`;
+
+    // Layer B: Na+ + Cl- -> 0 H added (no spurious HCl!)
+    const naClSat = saturateWithHydrogens(makeNodes(['Na', 'Cl']), [], 0, idGen);
+    expect(naClSat.addedCount).toBe(0);
+
+    // Layer B: Ca2+ + 2 Cl- -> 0 H added
+    const caCl2Sat = saturateWithHydrogens(makeNodes(['Ca', 'Cl', 'Cl']), [], 0, idGen);
+    expect(caCl2Sat.addedCount).toBe(0);
+
+    // Layer B: 2 Na+ + SO4^2- -> 0 H added
+    const na2So4Sat = saturateWithHydrogens(
+      makeNodes(['Na', 'Na', 'S', 'O', 'O', 'O', 'O']),
+      makeEdges([[2, 3], [2, 4], [2, 5], [2, 6]]),
+      0,
+      idGen
+    );
+    expect(na2So4Sat.addedCount).toBe(0);
+
+    // Layer B: 2 O -> 2 H2O (4 H added)
+    const twoO = saturateWithHydrogens(makeNodes(['O', 'O']), [], 0, idGen);
+    expect(twoO.addedCount).toBe(4);
+    expect(getConnectedComponents(twoO.nodes, twoO.edges)).toHaveLength(2);
+
+    // Layer B: H2O + Cl at charge 0 -> H3O+ + Cl- (1 H added to O, 0 to Cl)
+    const h2oClSat = saturateWithHydrogens(
+      makeNodes(['O', 'H', 'H', 'Cl']),
+      makeEdges([[0, 1], [0, 2]]),
+      0,
+      idGen
+    );
+    expect(h2oClSat.addedCount).toBe(1);
+    const h2oClComps = getConnectedComponents(h2oClSat.nodes, h2oClSat.edges);
+    expect(h2oClComps.map((c) => c.nodes.length).sort()).toEqual([1, 4]);
+
+    // Layer A: catalog solution H3O+ + Cl-
+    const h3oClNodes = makeNodes(['O', 'H', 'H', 'H', 'Cl']);
+    const h3oClEdges = makeEdges([[0, 1], [0, 2], [0, 3]]);
+    const h3oClHash = computeCanonicalGraphHash(h3oClNodes, h3oClEdges, 0);
+    const h3oClDef: MoleculeDefinition = {
+      ...MOLECULE_BY_ID.get('h2o')!,
+      id: 'hcl-aq',
+      slug: 'hcl-aq',
+      formula: 'H3O+ + Cl-',
+      canonical_graph_hash: h3oClHash,
+      charge: 0,
+      is_ion: false,
+      is_solution: true,
+      atom_count: 5,
+      graph_json: {
+        nodes: h3oClNodes.map((n) => ({ id: n.id, symbol: n.symbol })),
+        edges: h3oClEdges.map((e) => ({ source: e.source, target: e.target, order: e.order })),
+      },
+    };
+    const catResult = saturateWithHydrogens(makeNodes(['O', 'Cl']), [], 0, idGen, [h3oClDef]);
+    expect(catResult.addedCount).toBe(3);
+    expect(computeCanonicalGraphHash(catResult.nodes, catResult.edges, 0)).toBe(h3oClHash);
+
+    // Finished catalog solution is not over-saturated
+    const alreadyDone = saturateWithHydrogens(h3oClNodes, h3oClEdges, 0, idGen, [h3oClDef]);
+    expect(alreadyDone.addedCount).toBe(0);
+  });
+
+  it('matchMoleculeGraph matches both single molecules and multi-component solutions', () => {
+    expect(matchMoleculeGraph([], [], 0, MOLECULE_BY_HASH)).toBeNull();
+
+    const water = matchMoleculeGraph(
+      makeNodes(['O', 'H', 'H']),
+      makeEdges([[0, 1], [0, 2]]),
+      0,
+      MOLECULE_BY_HASH
+    );
+    expect(water?.slug).toBe('h2o');
+
+    const twoH2oNodes = makeNodes(['O', 'H', 'H', 'O', 'H', 'H']);
+    const twoH2oEdges = makeEdges([[0, 1], [0, 2], [3, 4], [3, 5]]);
+    const twoH2oHash = computeCanonicalGraphHash(twoH2oNodes, twoH2oEdges, 0);
+    const twoH2oDef: MoleculeDefinition = {
+      ...MOLECULE_BY_ID.get('h2o')!,
+      id: 'two-h2o',
+      slug: 'two-h2o',
+      formula: '2 H2O',
+      canonical_graph_hash: twoH2oHash,
+      is_solution: true,
+      atom_count: 6,
+      graph_json: {
+        nodes: twoH2oNodes.map((n) => ({ id: n.id, symbol: n.symbol })),
+        edges: twoH2oEdges.map((e) => ({ source: e.source, target: e.target, order: e.order })),
+      },
+    };
+    const customMap = new Map(MOLECULE_BY_HASH);
+    customMap.set(twoH2oHash, twoH2oDef);
+
+    // Match with reversed node order
+    const matched = matchMoleculeGraph(
+      twoH2oNodes.slice().reverse(),
+      twoH2oEdges.slice().reverse(),
+      0,
+      customMap
+    );
+    expect(matched?.slug).toBe('two-h2o');
+  });
+
+  it('regressions: saturates disconnected unsaturated organic/carboxylate skeletons accurately (Layer B & with catalog)', () => {
+    let uid = 0;
+    const idGen = () => `reg_h_${uid++}`;
+
+    // 1. C-C + O (charge=0) -> C2H6 + H2O (8 H total)
+    for (const catalog of [undefined, MOLECULES]) {
+      const ccO = saturateWithHydrogens(
+        makeNodes(['C', 'C', 'O']),
+        makeEdges([[0, 1]]),
+        0,
+        idGen,
+        catalog
+      );
+      expect(ccO.addedCount).toBe(8);
+      const comps = getConnectedComponents(ccO.nodes, ccO.edges);
+      expect(comps).toHaveLength(2);
+      expect(comps.map((c) => c.nodes.length).sort((a, b) => a - b)).toEqual([3, 8]);
+    }
+
+    // 2. C-C-O + O (charge=0) -> C2H5OH + H2O (8 H total)
+    for (const catalog of [undefined, MOLECULES]) {
+      const ccoO = saturateWithHydrogens(
+        makeNodes(['C', 'C', 'O', 'O']),
+        makeEdges([[0, 1], [1, 2]]),
+        0,
+        idGen,
+        catalog
+      );
+      expect(ccoO.addedCount).toBe(8);
+      const comps = getConnectedComponents(ccoO.nodes, ccoO.edges);
+      expect(comps).toHaveLength(2);
+      expect(comps.map((c) => c.nodes.length).sort((a, b) => a - b)).toEqual([3, 9]);
+    }
+
+    // 3. Na + C-C(=O)-O (charge=0) -> Na+ + CH3COO- (3 H on methyl C, 0 H on anionic O-)
+    for (const catalog of [undefined, MOLECULES]) {
+      const naAcetate = saturateWithHydrogens(
+        makeNodes(['Na', 'C', 'C', 'O', 'O']),
+        makeEdges([[1, 2], [2, 3], [2, 4]]),
+        0,
+        idGen,
+        catalog
+      );
+      expect(naAcetate.addedCount).toBe(3);
+      const c0HCount = naAcetate.edges.filter(
+        (e) =>
+          (e.source === 'n1' || e.target === 'n1') &&
+          e.source !== 'n2' &&
+          e.target !== 'n2'
+      ).length;
+      expect(c0HCount).toBe(3);
+      // Both oxygens remain degree 1 (no H added to carboxylate O-)
+      const o1Deg = naAcetate.edges.filter((e) => e.source === 'n3' || e.target === 'n3').length;
+      const o2Deg = naAcetate.edges.filter((e) => e.source === 'n4' || e.target === 'n4').length;
+      expect(o1Deg).toBe(1);
+      expect(o2Deg).toBe(1);
+      expect(naAcetate.edges.map((e) => e.order).sort((a, b) => a - b)).toEqual([1, 1, 1, 1, 1, 2]);
+    }
+
+    // 4. Na + C-N (charge=0) & single C-N (charge=-1) -> Na+ + CN- (0 H added, C≡N triple bond)
+    for (const catalog of [undefined, MOLECULES]) {
+      const naCn = saturateWithHydrogens(
+        makeNodes(['Na', 'C', 'N']),
+        makeEdges([[1, 2]]),
+        0,
+        idGen,
+        catalog
+      );
+      expect(naCn.addedCount).toBe(0);
+      expect(naCn.edges[0].order).toBe(3);
+    }
+    const singleCn = saturateWithHydrogens(makeNodes(['C', 'N']), makeEdges([[0, 1]]), -1, idGen);
+    expect(singleCn.addedCount).toBe(0);
+    expect(singleCn.edges[0].order).toBe(3);
+  });
+
+  it('regressions: HSO3- sulfur(IV) valence, multi-center oxyanions (C2O4^2-, Cr2O7^2-), and balanced Fe3+ splitting', () => {
+    // 1. Na+ + HSO3- (charge=0) -> [1, -1], orders [1, 1, 1, 2]
+    const hso3Nodes = makeNodes(['Na', 'S', 'O', 'O', 'O', 'H']);
+    const hso3Edges = makeEdges([[1, 2], [1, 3], [1, 4], [4, 5]]);
+    const hso3Comps = getConnectedComponents(hso3Nodes, hso3Edges);
+    const hso3Charges = inferComponentCharges(hso3Comps, 0);
+    expect(hso3Charges).toEqual([1, -1]);
+    expect(hso3Charges.reduce((a, b) => a + b, 0)).toBe(0);
+    expect(deduceBondOrders(hso3Nodes, hso3Edges, 0).map((e) => e.order).sort()).toEqual([1, 1, 1, 2]);
+
+    // Also H2SO3 (charge=0) -> [1, 1, 1, 1, 2]
+    const h2so3Nodes = makeNodes(['S', 'O', 'O', 'O', 'H', 'H']);
+    const h2so3Edges = makeEdges([[0, 1], [0, 2], [0, 3], [2, 4], [3, 5]]);
+    expect(deduceBondOrders(h2so3Nodes, h2so3Edges, 0).map((e) => e.order).sort()).toEqual([1, 1, 1, 1, 2]);
+
+    // 2. 2 Na+ + C2O4^2- (charge=0) -> [1, 1, -2], orders [1, 1, 1, 2, 2]
+    const oxNodes = makeNodes(['Na', 'Na', 'C', 'C', 'O', 'O', 'O', 'O']);
+    const oxEdges = makeEdges([[2, 3], [2, 4], [2, 5], [3, 6], [3, 7]]);
+    const oxCharges = inferComponentCharges(getConnectedComponents(oxNodes, oxEdges), 0);
+    expect(oxCharges).toEqual([1, 1, -2]);
+    expect(oxCharges.reduce((a, b) => a + b, 0)).toBe(0);
+    expect(deduceBondOrders(oxNodes, oxEdges, 0).map((e) => e.order).sort()).toEqual([1, 1, 1, 2, 2]);
+
+    // 3. 2 K+ + Cr2O7^2- (charge=0) -> [1, 1, -2], 4 Cr=O double bonds + 4 single bonds
+    const crNodes = makeNodes(['K', 'K', 'Cr', 'Cr', 'O', 'O', 'O', 'O', 'O', 'O', 'O']);
+    const crEdges = makeEdges([
+      [2, 4], // bridging
+      [3, 4], // bridging
+      [2, 5], [2, 6], [2, 7],
+      [3, 8], [3, 9], [3, 10],
+    ]);
+    const crCharges = inferComponentCharges(getConnectedComponents(crNodes, crEdges), 0);
+    expect(crCharges).toEqual([1, 1, -2]);
+    expect(crCharges.reduce((a, b) => a + b, 0)).toBe(0);
+    expect(deduceBondOrders(crNodes, crEdges, 0).map((e) => e.order).sort()).toEqual([1, 1, 1, 1, 2, 2, 2, 2]);
+
+    // 4. 2 Fe3+ + 3 SO4^2- (charge=0) -> [3, 3, -2, -2, -2]
+    const feSo4Nodes = makeNodes([
+      'Fe', 'Fe',
+      'S', 'O', 'O', 'O', 'O',
+      'S', 'O', 'O', 'O', 'O',
+      'S', 'O', 'O', 'O', 'O',
+    ]);
+    const feSo4Edges = makeEdges([
+      [2, 3], [2, 4], [2, 5], [2, 6],
+      [7, 8], [7, 9], [7, 10], [7, 11],
+      [12, 13], [12, 14], [12, 15], [12, 16],
+    ]);
+    const feCharges = inferComponentCharges(getConnectedComponents(feSo4Nodes, feSo4Edges), 0);
+    expect(feCharges).toEqual([3, 3, -2, -2, -2]);
+    expect(feCharges.reduce((a, b) => a + b, 0)).toBe(0);
+
+    // 5. Fe3+ + 3 Cl- + H2O (charge=0) -> [3, -1, -1, -1, 0] (variable-valence metal before neutral H2O)
+    const feCl3WaterNodes = makeNodes(['Fe', 'Cl', 'Cl', 'Cl', 'O', 'H', 'H']);
+    const feCl3WaterEdges = makeEdges([[4, 5], [4, 6]]);
+    const feCl3WaterCharges = inferComponentCharges(
+      getConnectedComponents(feCl3WaterNodes, feCl3WaterEdges),
+      0
+    );
+    expect(feCl3WaterCharges).toEqual([3, -1, -1, -1, 0]);
+    expect(feCl3WaterCharges.reduce((a, b) => a + b, 0)).toBe(0);
+
+    // 6. Cu+ + Cl- + H2O (charge=0) -> [1, -1, 0]
+    const cuClWaterNodes = makeNodes(['Cu', 'Cl', 'O', 'H', 'H']);
+    const cuClWaterEdges = makeEdges([[2, 3], [2, 4]]);
+    expect(
+      inferComponentCharges(getConnectedComponents(cuClWaterNodes, cuClWaterEdges), 0)
+    ).toEqual([1, -1, 0]);
+  });
+
+  it('regressions: saturateComponentLayerB does not over-protonate already-saturated cations (NH4+, H3O+ + Cl-) without catalog', () => {
+    let uid = 0;
+    const idGen = () => `sat_cap_${uid++}`;
+
+    // Already-saturated NH4+ (charge +1) without catalog -> 0 H added
+    const nh4Nodes = makeNodes(['N', 'H', 'H', 'H', 'H']);
+    const nh4Edges = makeEdges([[0, 1], [0, 2], [0, 3], [0, 4]]);
+    const nh4Res = saturateWithHydrogens(nh4Nodes, nh4Edges, 1, idGen);
+    expect(nh4Res.addedCount).toBe(0);
+    expect(nh4Res.nodes.length).toBe(5);
+
+    // Already-saturated H3O+ + Cl- (charge 0) without catalog -> 0 H added
+    const h3oClNodes = makeNodes(['O', 'H', 'H', 'H', 'Cl']);
+    const h3oClEdges = makeEdges([[0, 1], [0, 2], [0, 3]]);
+    const h3oClRes = saturateWithHydrogens(h3oClNodes, h3oClEdges, 0, idGen);
+    expect(h3oClRes.addedCount).toBe(0);
+    expect(h3oClRes.nodes.length).toBe(5);
   });
 });

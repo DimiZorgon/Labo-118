@@ -4,6 +4,7 @@ import { MISSIONS } from './data/missions';
 import { MOLECULES, MOLECULE_BY_ID } from './data/molecules';
 import { computeCurrentPeriod, evaluateMissionProgress } from './engine/progression';
 import { isConnectedGraph } from './engine/chemistry';
+import { useViewport } from './hooks/useViewport';
 import { getMissionText, getMoleculeName, t } from './i18n';
 import { useGameStore } from './store/useGameStore';
 import { FormattedFormula } from './utils/formatFormula';
@@ -14,6 +15,7 @@ import { LabToolbar } from './components/lab3d/LabToolbar';
 import { DailyMoleculeModal } from './components/modals/DailyMoleculeModal';
 import { DiscoveryModal } from './components/modals/DiscoveryModal';
 import { OnboardingModal } from './components/modals/OnboardingModal';
+import { Quiz3DModal } from './components/modals/Quiz3DModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { CodexView } from './components/views/CodexView';
 import { MissionsView } from './components/views/MissionsView';
@@ -40,10 +42,21 @@ export function App() {
   const toasts = useGameStore((s) => s.toasts);
   const dismissToast = useGameStore((s) => s.dismissToast);
 
+  const { isCompactLab, isShortLandscape, width } = useViewport();
+
   const [draggingAtomZ, setDraggingAtomZ] = useState<number | null>(null);
   const [hintsOpen, setHintsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dailyOpen, setDailyOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [bannerExpanded, setBannerExpanded] = useState(false);
+
+  // Réafficher la bannière dès qu'un nouvel état important ou outil change
+  useEffect(() => {
+    setBannerDismissed(false);
+    setBannerExpanded(false);
+  }, [statusBanner, activeTool, linkSourceNodeId]);
 
   // Mise à jour dynamique du <title> SPA (WCAG 2.4.2)
   useEffect(() => {
@@ -110,7 +123,7 @@ export function App() {
   ]);
 
   return (
-    <div className="notebook-paper flex h-dvh flex-col overflow-hidden text-zinc-900">
+    <div className="notebook-paper safe-area-shell flex h-dvh flex-col overflow-hidden text-zinc-900">
       <a
         href="#main-content"
         className="visually-hidden fixed top-2 left-2 z-50 rounded-lg border-2 border-zinc-900 bg-amber-300 px-3 py-1.5 text-xs font-bold shadow-[2px_2px_0px_#18181b]"
@@ -121,114 +134,244 @@ export function App() {
       <TopBar
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenDaily={() => setDailyOpen(true)}
+        onOpenQuiz={() => setQuizOpen(true)}
       />
 
       <main
         id="main-content"
-        className={`relative flex-1 ${
-          activeView === 'lab' ? 'flex flex-col overflow-hidden lg:flex-row' : 'overflow-y-auto'
+        className={`relative min-h-0 flex-1 ${
+          activeView === 'lab'
+            ? isCompactLab
+              ? 'flex flex-col overflow-hidden'
+              : 'flex flex-row overflow-hidden'
+            : 'overflow-y-auto'
         }`}
       >
         {activeView === 'lab' ? (
-          <div className="flex h-full w-full flex-col-reverse gap-2.5 p-2.5 lg:flex-row lg:p-3">
+          <div
+            className={
+              isCompactLab
+                ? `flex h-full w-full flex-col-reverse ${
+                    isShortLandscape || width < 360
+                      ? 'gap-1 p-1'
+                      : 'gap-1.5 p-1.5 sm:gap-2 sm:p-2'
+                  }`
+                : 'flex h-full w-full flex-row gap-2.5 p-3'
+            }
+          >
             {/* Dock d'atomes débloqués */}
             <AtomDock onDragAtomChange={setDraggingAtomZ} />
 
             {/* Zone centrale 3D */}
             <section
               aria-label="Paillasse moléculaire 3D"
-              className="neo-card relative flex-1 overflow-hidden bg-transparent"
+              className="neo-card relative min-h-0 flex-1 overflow-hidden bg-transparent"
             >
               <h1 className="visually-hidden">Laboratoire 3D — Labo 118</h1>
 
               <LabCanvas draggingAtomZ={draggingAtomZ} />
 
               {/* HUD Supérieur : Formule en direct, molécule reconnue & mode */}
-              <div className="pointer-events-none absolute top-3 right-3 left-3 flex flex-wrap items-start justify-between gap-2">
-                <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-                  {currentFormula && (
-                    <div className="neo-card-sm flex items-center gap-2 bg-white/95 px-3 py-1.5">
-                      <FormattedFormula
-                        formula={currentFormula}
-                        charge={charge}
-                        className="text-base font-extrabold text-zinc-900"
-                      />
-                      {charge !== 0 && (
-                        <span
-                          className={`rounded border border-zinc-900 px-1.5 py-0.5 text-[10px] font-bold ${
-                            charge > 0 ? 'bg-rose-200 text-rose-950' : 'bg-sky-200 text-sky-950'
+              {isCompactLab ? (
+                <div className="pointer-events-none absolute top-1.5 right-1.5 left-1.5 z-10 flex items-start justify-between gap-1.5 sm:top-2.5 sm:right-2.5 sm:left-2.5">
+                  <div className="pointer-events-auto flex min-w-0 flex-1 flex-col items-start gap-1">
+                    {currentFormula && (
+                      <div className="neo-card-sm flex max-w-full flex-wrap items-center gap-1.5 bg-white/95 px-2 py-1">
+                        <FormattedFormula
+                          formula={currentFormula}
+                          charge={charge}
+                          className="text-sm font-extrabold text-zinc-900 sm:text-base"
+                        />
+                        {charge !== 0 && (
+                          <span
+                            className={`rounded border border-zinc-900 px-1 py-0.5 text-[10px] font-bold ${
+                              charge > 0 ? 'bg-rose-200 text-rose-950' : 'bg-sky-200 text-sky-950'
+                            }`}
+                          >
+                            {charge > 0
+                              ? t('discovery.cation', undefined, locale)
+                              : t('discovery.anion', undefined, locale)}
+                          </span>
+                        )}
+                        {matchedMolecule ? (
+                          <span className="max-w-[9.5rem] truncate rounded-md border border-zinc-900 bg-emerald-200 px-1.5 py-0.5 text-[11px] font-bold text-emerald-950 sm:max-w-[14rem]">
+                            {getMoleculeName(matchedMolecule, locale)}
+                          </span>
+                        ) : isDisconnected ? (
+                          <span className="max-w-[10.5rem] truncate rounded-md border border-zinc-900 bg-amber-200 px-1.5 py-0.5 text-[11px] font-bold text-zinc-900 sm:max-w-none">
+                            {t('lab.status.disconnected', undefined, locale)}
+                          </span>
+                        ) : !isShortLandscape && width >= 375 ? (
+                          <span className="text-[11px] font-semibold text-zinc-500">
+                            {t('lab.status.freeAssembly', undefined, locale)}
+                          </span>
+                        ) : null}
+                      </div>
+                    )}
+
+                    {labBannerText && !bannerDismissed && (
+                      <div
+                        role={statusBanner ? 'status' : undefined}
+                        className={`neo-card-sm flex max-w-full items-center gap-1 px-2 py-0.5 text-[11px] font-bold ${
+                          statusBanner
+                            ? 'bg-amber-200 text-zinc-900'
+                            : 'bg-white/90 text-zinc-700'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setBannerExpanded((v) => !v)}
+                          aria-expanded={bannerExpanded}
+                          className={`min-w-0 flex-1 text-left ${
+                            bannerExpanded ? 'whitespace-normal' : 'truncate'
                           }`}
                         >
-                          {charge > 0
-                            ? t('discovery.cation', undefined, locale)
-                            : t('discovery.anion', undefined, locale)}
-                        </span>
-                      )}
-                      {matchedMolecule ? (
-                        <span className="rounded-md border border-zinc-900 bg-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-950">
-                          {getMoleculeName(matchedMolecule, locale)}
-                        </span>
-                      ) : isDisconnected ? (
-                        <span className="rounded-md border border-zinc-900 bg-amber-200 px-2 py-0.5 text-xs font-bold text-zinc-900">
-                          {t('lab.status.disconnected', undefined, locale)}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-semibold text-zinc-500">
-                          {t('lab.status.freeAssembly', undefined, locale)}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                          {labBannerText}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBannerDismissed(true)}
+                          aria-label={t('lab.status.dismissBanner', undefined, locale)}
+                          title={t('lab.status.dismissBanner', undefined, locale)}
+                          className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded text-zinc-700 [@media(hover:hover)]:hover:bg-black/10"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
-                  {labBannerText && (
-                    <div
-                      role={statusBanner ? 'status' : undefined}
-                      className={`neo-card-sm px-3 py-1.5 text-xs font-bold ${
-                        statusBanner
-                          ? 'bg-amber-200 text-zinc-900'
-                          : 'bg-white/90 text-zinc-700'
-                      }`}
-                    >
-                      {labBannerText}
-                    </div>
-                  )}
-                </div>
+                  <div
+                    className={`pointer-events-auto flex shrink-0 ${
+                      isShortLandscape ? 'flex-row items-center gap-1' : 'flex-col items-end gap-1'
+                    }`}
+                  >
+                    <span className="rounded-lg border-2 border-zinc-900 bg-white/90 px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap text-zinc-700 shadow-[2px_2px_0px_#18181b]">
+                      {difficultyMode === 'strict'
+                        ? t('difficulty.strict.short', undefined, locale)
+                        : t('difficulty.simplified.short', undefined, locale)}
+                    </span>
 
-                <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-                  <span className="rounded-lg border-2 border-zinc-900 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-zinc-700 shadow-[2px_2px_0px_#18181b]">
-                    {difficultyMode === 'strict'
-                      ? t('difficulty.strict.short', undefined, locale)
-                      : t('difficulty.simplified.short', undefined, locale)}
-                  </span>
-
-                  {firstClaimableMission && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveView('missions')}
-                      className="neo-btn bg-emerald-300 px-2.5 py-1 text-xs"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {t(
+                    {firstClaimableMission && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveView('missions')}
+                        aria-label={t(
                           'lab.status.missionReady',
                           { title: getMissionText(firstClaimableMission, locale).title },
                           locale
                         )}
-                      </span>
-                    </button>
-                  )}
+                        className="neo-btn bg-emerald-300 px-2 py-1 text-[11px] whitespace-nowrap"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="max-w-[8.5rem] truncate">
+                          {width < 420 || isShortLandscape
+                            ? t('lab.status.missionReadyShort', undefined, locale)
+                            : t(
+                                'lab.status.missionReady',
+                                { title: getMissionText(firstClaimableMission, locale).title },
+                                locale
+                              )}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="pointer-events-none absolute top-3 right-3 left-3 z-10 flex flex-wrap items-start justify-between gap-2">
+                  <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                    {currentFormula && (
+                      <div className="neo-card-sm flex items-center gap-2 bg-white/95 px-3 py-1.5">
+                        <FormattedFormula
+                          formula={currentFormula}
+                          charge={charge}
+                          className="text-base font-extrabold text-zinc-900"
+                        />
+                        {charge !== 0 && (
+                          <span
+                            className={`rounded border border-zinc-900 px-1.5 py-0.5 text-[10px] font-bold ${
+                              charge > 0 ? 'bg-rose-200 text-rose-950' : 'bg-sky-200 text-sky-950'
+                            }`}
+                          >
+                            {charge > 0
+                              ? t('discovery.cation', undefined, locale)
+                              : t('discovery.anion', undefined, locale)}
+                          </span>
+                        )}
+                        {matchedMolecule ? (
+                          <span className="rounded-md border border-zinc-900 bg-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-950">
+                            {getMoleculeName(matchedMolecule, locale)}
+                          </span>
+                        ) : isDisconnected ? (
+                          <span className="rounded-md border border-zinc-900 bg-amber-200 px-2 py-0.5 text-xs font-bold text-zinc-900">
+                            {t('lab.status.disconnected', undefined, locale)}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-semibold text-zinc-500">
+                            {t('lab.status.freeAssembly', undefined, locale)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {labBannerText && (
+                      <div
+                        role={statusBanner ? 'status' : undefined}
+                        className={`neo-card-sm px-3 py-1.5 text-xs font-bold ${
+                          statusBanner
+                            ? 'bg-amber-200 text-zinc-900'
+                            : 'bg-white/90 text-zinc-700'
+                        }`}
+                      >
+                        {labBannerText}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+                    <span className="rounded-lg border-2 border-zinc-900 bg-white/90 px-2 py-0.5 text-[11px] font-bold text-zinc-700 shadow-[2px_2px_0px_#18181b]">
+                      {difficultyMode === 'strict'
+                        ? t('difficulty.strict.short', undefined, locale)
+                        : t('difficulty.simplified.short', undefined, locale)}
+                    </span>
+
+                    {firstClaimableMission && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveView('missions')}
+                        className="neo-btn bg-emerald-300 px-2.5 py-1 text-xs"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {t(
+                            'lab.status.missionReady',
+                            { title: getMissionText(firstClaimableMission, locale).title },
+                            locale
+                          )}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* HUD Inférieur : Barre d'outils rapide */}
-              <div className="pointer-events-none absolute right-2 bottom-3 left-2 flex justify-center">
+              <div
+                className={`pointer-events-none absolute z-10 flex justify-center ${
+                  isCompactLab
+                    ? 'right-1 bottom-1.5 left-1 sm:right-2 sm:bottom-2.5 sm:left-2'
+                    : 'right-2 bottom-3 left-2'
+                }`}
+              >
                 <LabToolbar onOpenHints={() => setHintsOpen(true)} />
               </div>
 
               {/* Aide discrète raccourcis desktop */}
-              <p className="pointer-events-none absolute bottom-3 left-3 hidden rounded bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 xl:block">
-                {t('lab.status.shortcuts', undefined, locale)}
-              </p>
+              {!isCompactLab && (
+                <p className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 xl:block">
+                  {t('lab.status.shortcuts', undefined, locale)}
+                </p>
+              )}
             </section>
           </div>
         ) : activeView === 'periodic' ? (
@@ -246,12 +389,13 @@ export function App() {
       <HintPopover open={hintsOpen} onClose={() => setHintsOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <DailyMoleculeModal open={dailyOpen} onClose={() => setDailyOpen(false)} />
+      <Quiz3DModal open={quizOpen} onClose={() => setQuizOpen(false)} />
 
       {/* Pile de notifications discrètes (aria-live polite) */}
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed right-3 bottom-24 z-40 flex max-w-xs flex-col gap-2 sm:bottom-4"
+        className="pointer-events-none fixed top-[calc(4rem+var(--safe-top))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-40 flex flex-col gap-2 sm:left-auto sm:max-w-xs lg:top-auto lg:bottom-[max(1rem,var(--safe-bottom))]"
       >
         {toasts.map((toast) => (
           <div
@@ -266,7 +410,7 @@ export function App() {
                     : 'bg-white text-zinc-900'
             }`}
           >
-            <div>
+            <div className="min-w-0">
               <p className="font-display font-bold">{toast.title}</p>
               {toast.body && <p className="mt-0.5 font-medium text-zinc-800">{toast.body}</p>}
             </div>
@@ -274,7 +418,7 @@ export function App() {
               type="button"
               aria-label={t('app.closeToast', undefined, locale)}
               onClick={() => dismissToast(toast.id)}
-              className="rounded p-0.5 hover:bg-black/10"
+              className="touch-target -my-1.5 -mr-1.5 flex shrink-0 items-center justify-center rounded p-1 [@media(hover:hover)]:hover:bg-black/10"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

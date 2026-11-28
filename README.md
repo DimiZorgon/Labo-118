@@ -22,11 +22,12 @@ Fonctionnement **100 % local dans le navigateur** (sauvegarde automatique dans `
   - Départ avec **Hydrogène (H)** uniquement.
   - **7 Badges des Gaz Nobles** ($\text{He}, \text{Ne}, \text{Ar}, \text{Kr}, \text{Xe}, \text{Rn}, \text{Og}$) déverrouillant les périodes 1 à 7.
   - **Système d’Ions (`+`/`−`)** et **Molécule du jour** débloqués après la Période 2 (Badge Néon).
-  - Monnaie **$N_A$** (Constante d’Avogadro), recharge passive anti-blocage, et **carnet d’indices graduels à l’ampoule**.
-- **Jeu de données initial hybride (94 molécules + 118 éléments)** :
-  - Classiques de chimie générale et organique (Périodes 1–3, 7 familles d’isomères, 10 ions, 15 cycles) + petites molécules pharmaceutiques emblématiques (*Paracétamol, Aspirine, Caféine, Cisplatine, Acide ascorbique, Dopamine, Histamine, Nicotinamide, 5-Fluorouracile, Phloroglucinol, Hydroquinone, Résorcinol, Hydroxyurée, $\text{NaHCO}_3$, $\text{CaCl}_2$, $\text{MgSO}_4$, $\text{MgCl}_2$, $\text{KCl}$, $\text{As}_2\text{O}_3$*).
+  - Mode quotidien **« Quel est son nom ? » (Quiz 3D)** : identifiez une molécule par son nom ou sa formule pour gagner 5 Nₐ.
+  - Monnaie **$N_A$** calibrée (1 Nₐ par atome, missions de 1/3/5/10 Nₐ, 20 Nₐ par palier), recharge passive anti-blocage et **carnet d’indices graduels à l’ampoule**.
+- **Catalogue enrichi de molécules et 118 éléments** :
+  - Chimie générale et organique, familles d’isomères, ions polyatomiques et solutions aqueuses multi-composants, avec des molécules pharmaceutiques emblématiques (*Paracétamol, Aspirine, Caféine, Cisplatine, Acide ascorbique, Dopamine, Histamine, Nicotinamide, 5-Fluorouracile, Phloroglucinol, Hydroquinone, Résorcinol, Hydroxyurée*).
 - **Audio synthétisé (Web Audio API)** : zéro dépendance externe, bouton Muet accessible en permanence.
-- **Architecture i18n** : textes centralisés dans `src/i18n/fr.json`, prêts à accueillir `en.json`.
+- **Architecture i18n** : textes centralisés dans `src/i18n/fr.json` et `src/i18n/en.json`.
 
 ---
 

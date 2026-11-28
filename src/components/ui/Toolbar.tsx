@@ -28,7 +28,9 @@ export function Toolbar({
     if ('focusGroup' in HTMLElement.prototype) return;
 
     const getItems = () =>
-      Array.from(bar.querySelectorAll<HTMLButtonElement>('button:not([hidden])'));
+      Array.from(bar.querySelectorAll<HTMLButtonElement>('button:not([hidden])')).filter(
+        (button) => getComputedStyle(button).display !== 'none'
+      );
 
     const initTabStops = () => {
       const items = getItems();
@@ -45,6 +47,7 @@ export function Toolbar({
 
     const observer = new MutationObserver(() => initTabStops());
     observer.observe(bar, { childList: true, subtree: true });
+    window.addEventListener('resize', initTabStops);
 
     const onFocusIn = (e: FocusEvent) => {
       const items = getItems();
@@ -87,6 +90,7 @@ export function Toolbar({
     bar.addEventListener('keydown', onKeyDown);
     return () => {
       observer.disconnect();
+      window.removeEventListener('resize', initTabStops);
       bar.removeEventListener('focusin', onFocusIn);
       bar.removeEventListener('keydown', onKeyDown);
     };

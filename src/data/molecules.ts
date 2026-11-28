@@ -1,10 +1,12 @@
 import { ATOM_BY_SYMBOL } from './atoms';
+import { EXTRA_MOLECULE_SPECS } from './moleculesExtra';
 import {
   computeAtomComposition,
   computeCanonicalGraphHash,
   computeDisplayFormula,
   computeHillFormula,
   hasRing,
+  isConnectedGraph,
   parseRawMoleculeGraph,
 } from '../engine/chemistry';
 import type {
@@ -15,6 +17,14 @@ import type {
   RawMoleculeEdge,
   RawMoleculeNode,
 } from '../types/chemistry';
+
+export const TIER_REWARD_NA: Record<1 | 2 | 3 | 4 | 5, number> = {
+  1: 1,
+  2: 2,
+  3: 3,
+  4: 5,
+  5: 8,
+};
 
 function skeletonWithH(
   heavySymbols: string[],
@@ -48,6 +58,7 @@ interface RawMoleculeSeed {
   name_en: string;
   formulaOverride?: string;
   charge?: number;
+  is_solution?: boolean;
   graph: MoleculeGraphJSON;
   fun_description_fr: string;
   academic: Omit<AcademicInfo, 'molar_mass'>;
@@ -74,7 +85,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison covalente simple H–H',
       iupac_name: 'Dihydrogène',
     },
-    reward_na: 15,
+    reward_na: 1,
     difficulty_tier: 1,
   },
 
@@ -95,7 +106,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison double O=O',
       iupac_name: 'Dioxygène',
     },
-    reward_na: 15,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -112,7 +123,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaisons O–O résonantes (ordre 1,5)',
       iupac_name: 'Trioxygène',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
     auto_unlock_isomers: [
       {
@@ -136,7 +147,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons simples O–H',
       iupac_name: 'Oxydane',
     },
-    reward_na: 15,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -154,7 +165,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison O–O, 2 liaisons O–H',
       iupac_name: 'Peroxyde d’hydrogène',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -171,7 +182,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison triple N≡N',
       iupac_name: 'Diazote',
     },
-    reward_na: 15,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -189,7 +200,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons simples N–H',
       iupac_name: 'Azane',
     },
-    reward_na: 20,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -207,7 +218,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison N–N, 4 liaisons N–H',
       iupac_name: 'Diazane',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -225,7 +236,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison multiple N=O (ordre 2,5)',
       iupac_name: 'Monoxyde d’azote',
     },
-    reward_na: 20,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -243,7 +254,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons N–O résonantes',
       iupac_name: 'Dioxyde d’azote',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -261,7 +272,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaisons résonantes N≡N–O / N=N=O',
       iupac_name: 'Oxyde de diazote',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -279,7 +290,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 N=O, 1 N–O⁻, 1 N–OH',
       iupac_name: 'Acide nitrique',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -296,7 +307,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 liaisons simples C–H',
       iupac_name: 'Méthane',
     },
-    reward_na: 20,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -313,7 +324,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison triple C≡O',
       iupac_name: 'Monoxyde de carbone',
     },
-    reward_na: 20,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -330,7 +341,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons doubles C=O',
       iupac_name: 'Dioxyde de carbone',
     },
-    reward_na: 20,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -348,7 +359,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–H simple, 1 C≡N triple',
       iupac_name: 'Méthanenitrile',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -365,7 +376,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C simple, 6 C–H simples',
       iupac_name: 'Éthane',
     },
-    reward_na: 25,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -382,7 +393,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=C double, 4 C–H simples',
       iupac_name: 'Éthène',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -399,7 +410,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C≡C triple, 2 C–H simples',
       iupac_name: 'Éthyne',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -416,7 +427,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 C–H, 1 C–O, 1 O–H',
       iupac_name: 'Méthanol',
     },
-    reward_na: 25,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -433,7 +444,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O double, 2 C–H simples',
       iupac_name: 'Méthanal',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -450,7 +461,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O, 1 C–OH, 1 C–H',
       iupac_name: 'Acide méthanoïque',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -468,7 +479,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O, 2 C–OH',
       iupac_name: 'Acide carbonique',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
 
@@ -488,7 +499,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Éthanol',
       pharma_note: 'Présent au catalogue hospitalier (antiseptique / antidote).',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -505,7 +516,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–O, 6 C–H',
       iupac_name: 'Méthoxyméthane',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
 
@@ -524,7 +535,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 1 C=O, 1 C–OH, 3 C–H',
       iupac_name: 'Acide éthanoïque',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -541,7 +552,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O, 2 C–O, 4 C–H',
       iupac_name: 'Méthanoate de méthyle',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
 
@@ -560,7 +571,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 1 C=O, 6 C–H',
       iupac_name: 'Propan-2-one',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -577,7 +588,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 1 C=O, 6 C–H',
       iupac_name: 'Propanal',
     },
-    reward_na: 40,
+    reward_na: 2,
     difficulty_tier: 2,
   },
 
@@ -596,7 +607,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 1 C–O, 1 O–H, 7 C–H',
       iupac_name: 'Propan-1-ol',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -613,7 +624,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 1 C–O, 1 O–H, 7 C–H',
       iupac_name: 'Propan-2-ol',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
 
@@ -632,7 +643,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 8 C–H',
       iupac_name: 'Propane',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -649,7 +660,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 C–C, 10 C–H',
       iupac_name: 'Butane',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -666,7 +677,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 C–C, 10 C–H',
       iupac_name: '2-Méthylpropane',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
 
@@ -685,7 +696,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 C–C en cycle, 6 C–H',
       iupac_name: 'Cyclopropane',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -702,7 +713,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=C double, 2 C–C simples, 8 C–H',
       iupac_name: 'But-2-ène',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
     auto_unlock_isomers: [
       {
@@ -731,7 +742,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=C, 2 C–C, 8 C–H',
       iupac_name: 'But-1-ène',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -748,7 +759,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 C–C cycliques, 8 C–H',
       iupac_name: 'Cyclobutane',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -769,7 +780,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '6 liaisons C–C aromatiques conjuguées, 6 C–H',
       iupac_name: 'Benzène',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
     auto_unlock_isomers: [
       {
@@ -797,7 +808,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '6 C–C simples cycliques, 12 C–H',
       iupac_name: 'Cyclohexane',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
     auto_unlock_isomers: [
       {
@@ -821,7 +832,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O, 2 C–N, 4 N–H',
       iupac_name: 'Diaminométhanone',
     },
-    reward_na: 35,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -838,7 +849,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–N, 3 C–H, 2 N–H',
       iupac_name: 'Méthanamine',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -855,7 +866,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–N, 1 C–C, 1 C=O, 1 C–OH, 2 N–H, 2 C–H',
       iupac_name: 'Acide 2-aminoéthanoïque',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -873,7 +884,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison polaire H–F',
       iupac_name: 'Fluorane',
     },
-    reward_na: 20,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -890,7 +901,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 liaisons simples C–F',
       iupac_name: 'Tétrafluorométhane',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -908,7 +919,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons simples B–F',
       iupac_name: 'Trifluoroborane',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -926,7 +937,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison ionique Li–H',
       iupac_name: 'Hydrure de lithium',
     },
-    reward_na: 20,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -944,7 +955,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison ionique Li–O, covalente O–H',
       iupac_name: 'Hydroxyde de lithium',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -962,7 +973,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons covalentes Be–H',
       iupac_name: 'Dihydrure de béryllium',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
 
@@ -985,7 +996,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison O–H',
       iupac_name: 'Hydroxyde',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1004,7 +1015,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 liaisons équivalentes N–H',
       iupac_name: 'Azanium',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1023,7 +1034,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons O–H',
       iupac_name: 'Oxonium',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1042,7 +1053,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons N–O résonantes (1 N=O + 2 N–O⁻)',
       iupac_name: 'Nitrate',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1061,7 +1072,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O, 2 C–O⁻ (résonantes)',
       iupac_name: 'Carbonate',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1080,7 +1091,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O, 1 C–O⁻, 1 C–OH',
       iupac_name: 'Hydrogénocarbonate',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1099,7 +1110,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 S=O, 2 S–O⁻ (résonance)',
       iupac_name: 'Sulfate',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1118,7 +1129,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison Cl–O',
       iupac_name: 'Hypochlorite',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1137,7 +1148,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison triple C≡N',
       iupac_name: 'Cyanure',
     },
-    reward_na: 30,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1156,7 +1167,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 P=O, 3 P–O⁻ (résonance)',
       iupac_name: 'Phosphate',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1174,7 +1185,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison ionique Na–Cl',
       iupac_name: 'Chlorure de sodium',
     },
-    reward_na: 25,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -1192,7 +1203,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison covalente polaire H–Cl',
       iupac_name: 'Chlorane',
     },
-    reward_na: 20,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -1209,7 +1220,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison simple Cl–Cl',
       iupac_name: 'Dichlore',
     },
-    reward_na: 20,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -1227,7 +1238,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison ionique Na–O, covalente O–H',
       iupac_name: 'Hydroxyde de sodium',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1245,7 +1256,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons simples S–H',
       iupac_name: 'Sulfane',
     },
-    reward_na: 20,
+    reward_na: 1,
     difficulty_tier: 1,
   },
   {
@@ -1263,7 +1274,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons doubles S=O',
       iupac_name: 'Dioxyde de soufre',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1281,7 +1292,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons doubles S=O',
       iupac_name: 'Trioxyde de soufre',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1299,7 +1310,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 S=O, 2 S–OH',
       iupac_name: 'Acide sulfurique',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1317,7 +1328,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Si=O (monomère)',
       iupac_name: 'Dioxyde de silicium',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1335,7 +1346,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 liaisons Si–H',
       iupac_name: 'Silane',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1353,7 +1364,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons P–H',
       iupac_name: 'Phosphane',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1371,7 +1382,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 P=O, 3 P–OH',
       iupac_name: 'Acide phosphorique',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1389,7 +1400,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison ionique Mg–O',
       iupac_name: 'Oxyde de magnésium',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1408,7 +1419,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Dichlorure de magnésium',
       pharma_note: 'Catalogue hospitalier : électrolyte injectable / oral.',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1430,7 +1441,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Sulfate de magnésium',
       pharma_note: 'Catalogue hospitalier : prévention de l’éclampsie & torsades de pointes.',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1453,7 +1464,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Hydrogénocarbonate de sodium',
       pharma_note: 'Catalogue hospitalier : alcalinisant injectable.',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1471,7 +1482,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons Al–Cl',
       iupac_name: 'Trichlorure d’aluminium',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1489,7 +1500,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaisons Al–O',
       iupac_name: 'Trioxyde de dialuminium',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
 
@@ -1512,7 +1523,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Chlorure de potassium',
       pharma_note: 'Catalogue hospitalier : recharge potassique.',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1531,7 +1542,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Dichlorure de calcium',
       pharma_note: 'Catalogue hospitalier : hypocalcémie aiguë & hyperkaliémie.',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1549,7 +1560,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaisons Fe–O',
       iupac_name: 'Trioxyde de difer',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1568,7 +1579,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Trioxyde de diarsenic',
       pharma_note: 'Catalogue hospitalier : onco-hématologie (Trisenox).',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1586,7 +1597,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Hydroxyurée',
       pharma_note: 'Catalogue hospitalier : hématologie (Hydrea / Siklos).',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
 
@@ -1610,7 +1621,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Benzène-1,4-diol',
       pharma_note: 'Catalogue hospitalier : agent dépigmentant dermatologique.',
     },
-    reward_na: 50,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -1632,7 +1643,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Benzène-1,3-diol',
       pharma_note: 'Catalogue hospitalier : dermatologie kératolytique.',
     },
-    reward_na: 50,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -1654,7 +1665,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Benzène-1,3,5-triol',
       pharma_note: 'Catalogue hospitalier : antispasmodique musculotrope.',
     },
-    reward_na: 55,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -1676,7 +1687,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: '5-Fluoro-1H-pyrimidine-2,4-dione',
       pharma_note: 'Catalogue hospitalier : chimiothérapie majeure (oncologie).',
     },
-    reward_na: 60,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -1698,7 +1709,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Pyridine-3-carboxamide',
       pharma_note: 'Catalogue hospitalier : vitamine hydrosoluble (PP).',
     },
-    reward_na: 60,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -1720,7 +1731,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: '2-(1H-Imidazol-4-yl)éthanamine',
       pharma_note: 'Catalogue hospitalier : médiateur immunitaire & tests allergologiques.',
     },
-    reward_na: 60,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -1742,7 +1753,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: '4-(2-Aminoéthyl)benzène-1,2-diol',
       pharma_note: 'Catalogue hospitalier : catécholamine de réanimation.',
     },
-    reward_na: 70,
+    reward_na: 8,
     difficulty_tier: 5,
   },
   {
@@ -1764,7 +1775,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'N-(4-Hydroxyphényl)acétamide',
       pharma_note: 'Catalogue hospitalier : antalgique palier 1 & antipyrétique.',
     },
-    reward_na: 75,
+    reward_na: 8,
     difficulty_tier: 5,
   },
   {
@@ -1790,7 +1801,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Acide 2-acétoxybenzoïque',
       pharma_note: 'Catalogue hospitalier : antiagrégant & anti-inflammatoire.',
     },
-    reward_na: 80,
+    reward_na: 8,
     difficulty_tier: 5,
   },
   {
@@ -1816,7 +1827,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Acide (5R)-5-[(1S)-1,2-dihydroxyéthyl]-3,4-dihydroxyfurane-2(5H)-one',
       pharma_note: 'Catalogue hospitalier : prévention/traitement des carences & antioxydant.',
     },
-    reward_na: 80,
+    reward_na: 8,
     difficulty_tier: 5,
     auto_unlock_isomers: [
       {
@@ -1850,7 +1861,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: '1,3,7-Triméthylpurine-2,6-dione',
       pharma_note: 'Catalogue hospitalier : traitement de l’apnée du prématuré.',
     },
-    reward_na: 90,
+    reward_na: 8,
     difficulty_tier: 5,
   },
   {
@@ -1869,7 +1880,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'cis-Diamminedichloroplatine(II)',
       pharma_note: 'Catalogue hospitalier : agent alkylant majeur en cancérologie.',
     },
-    reward_na: 85,
+    reward_na: 8,
     difficulty_tier: 5,
     auto_unlock_isomers: [
       {
@@ -1898,7 +1909,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 1 C=O, 4 C–H',
       iupac_name: 'Éthanal',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1915,7 +1926,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 2 C–O (cycle), 4 C–H',
       iupac_name: 'Oxirane',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1932,7 +1943,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=C, 1 C–C, 6 C–H',
       iupac_name: 'Propène',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -1949,7 +1960,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C≡C, 1 C–C, 4 C–H',
       iupac_name: 'Prop-1-yne',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   // --- PAIRE D'ISOMÈRES 8 : C3H6O2 (Acide propanoïque vs Acétate de méthyle) ---
@@ -1967,7 +1978,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 1 C=O, 1 C–OH, 5 C–H',
       iupac_name: 'Acide propanoïque',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -1984,7 +1995,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 1 C=O, 2 C–O, 6 C–H',
       iupac_name: 'Éthanoate de méthyle',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2001,7 +2012,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 2 C–O, 2 O–H, 4 C–H',
       iupac_name: 'Éthane-1,2-diol',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2018,7 +2029,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 3 C–O, 3 O–H, 5 C–H',
       iupac_name: 'Propane-1,2,3-triol',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2035,7 +2046,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 1 C=O, 2 C–O, 2 O–H, 4 C–H',
       iupac_name: 'Acide 2-hydroxypropanoïque',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
     auto_unlock_isomers: [
       {
@@ -2060,7 +2071,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 C–C, 1 C–O, 1 O–H, 9 C–H',
       iupac_name: 'Butan-1-ol',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2077,7 +2088,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 2 C–O, 10 C–H',
       iupac_name: 'Éthoxyéthane',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   // --- PAIRE D'ISOMÈRES 10 : C4H8O2 (Acide butyrique vs Acétate d'éthyle) ---
@@ -2095,7 +2106,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 C–C, 1 C=O, 1 C–OH, 7 C–H',
       iupac_name: 'Acide butanoïque',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2112,7 +2123,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–C, 1 C=O, 2 C–O, 8 C–H',
       iupac_name: 'Éthanoate d’éthyle',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2129,7 +2140,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 1 C≡N, 3 C–H',
       iupac_name: 'Éthanenitrile',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   // --- PAIRE D'ISOMÈRES 11 : C2H7N (Éthylamine vs Diméthylamine) ---
@@ -2147,7 +2158,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 1 C–N, 5 C–H, 2 N–H',
       iupac_name: 'Éthanamine',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2164,7 +2175,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–N, 6 C–H, 1 N–H',
       iupac_name: 'N-Méthylméthanamine',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   // --- PAIRE D'ISOMÈRES 12 (SOUFRÉE) : C2H6S (Éthanethiol vs Diméthylsulfure) ---
@@ -2182,7 +2193,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, 1 C–S, 1 S–H, 5 C–H',
       iupac_name: 'Éthanethiol',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2199,7 +2210,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–S, 6 C–H',
       iupac_name: '(Méthylsulfanyl)méthane',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2216,7 +2227,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 C–Cl, 2 C–H',
       iupac_name: 'Dichlorométhane',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2233,7 +2244,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 C–Cl, 1 C–H',
       iupac_name: 'Trichlorométhane',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2250,7 +2261,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 liaisons C–Cl',
       iupac_name: 'Tétrachlorométhane',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2271,7 +2282,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle benzénique + 1 groupe –OH',
       iupac_name: 'Phénol',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2292,7 +2303,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle benzénique + –CH₃',
       iupac_name: 'Méthylbenzène',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2313,7 +2324,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle benzénique + –NH₂',
       iupac_name: 'Phénylamine',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2334,7 +2345,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle benzénique + –CH=CH₂',
       iupac_name: 'Phényléthène',
     },
-    reward_na: 50,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -2355,7 +2366,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle benzénique + –COOH',
       iupac_name: 'Acide benzoïque',
     },
-    reward_na: 50,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -2377,7 +2388,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Acide 2-hydroxybenzoïque',
       pharma_note: 'Kératolytique dermatologique & précurseur de l’aspirine.',
     },
-    reward_na: 55,
+    reward_na: 5,
     difficulty_tier: 4,
   },
   {
@@ -2398,7 +2409,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle aromatique à 6 chaînons (5 C + 1 N)',
       iupac_name: 'Pyridine',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2419,7 +2430,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle à 5 chaînons (4 C + 1 O) + 2 C=C',
       iupac_name: 'Furanne',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2440,7 +2451,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle à 5 chaînons (4 C + 1 NH) + 2 C=C',
       iupac_name: '1H-Pyrrole',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2461,7 +2472,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Cycle à 5 chaînons (4 C + 1 S) + 2 C=C',
       iupac_name: 'Thiophène',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
 
@@ -2484,7 +2495,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–H, liaisons C–O résonantes (ordre 1.5)',
       iupac_name: 'Méthanoate',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2503,7 +2514,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–C, C–O/C=O résonants, 3 C–H',
       iupac_name: 'Éthanoate',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2522,7 +2533,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 N=O, 1 N–O⁻ (résonance)',
       iupac_name: 'Nitrite',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2541,7 +2552,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 S=O, 2 S–O⁻ (résonance)',
       iupac_name: 'Sulfite',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2560,7 +2571,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 S=O, 1 S–OH, 1 S–O⁻',
       iupac_name: 'Hydrogénosulfate',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2579,7 +2590,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 P=O, 1 P–OH, 2 P–O⁻',
       iupac_name: 'Hydrogénophosphate',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2598,7 +2609,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 P=O, 2 P–OH, 1 P–O⁻',
       iupac_name: 'Dihydrogénophosphate',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2617,7 +2628,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 Cl=O, 1 Cl–O⁻',
       iupac_name: 'Chlorate',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2636,7 +2647,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 Cl=O, 1 Cl–O⁻ (résonants)',
       iupac_name: 'Perchlorate',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2656,7 +2667,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Thiosulfate',
       pharma_note: 'Catalogue hospitalier : antidote (Thiosulfate de sodium).',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2675,7 +2686,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'S=C=N⁻ / ⁻S–C≡N (résonance)',
       iupac_name: 'Thiocyanate',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2694,7 +2705,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '⁻O–C≡N / O=C=N⁻ (résonance)',
       iupac_name: 'Cyanate',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2713,7 +2724,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons doubles N⁻=N⁺=N⁻',
       iupac_name: 'Azoture',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2732,7 +2743,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 Mn=O, 1 Mn–O⁻',
       iupac_name: 'Tétraoxidomanganate(1−)',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2751,7 +2762,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 Cr=O, 2 Cr–O⁻',
       iupac_name: 'Tétraoxidochromate(2−)',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2770,7 +2781,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison triple N≡O⁺',
       iupac_name: 'Oxonitrogène(1+)',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2789,7 +2800,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons doubles O=N⁺=O',
       iupac_name: 'Dioxonitrogène(1+)',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2808,7 +2819,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C–N, 3 C–H, 3 N–H',
       iupac_name: 'Méthanaminium',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
 
@@ -2831,7 +2842,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Carbonate de dilithium',
       pharma_note: 'Catalogue hospitalier : thymorégulateur de référence.',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2849,7 +2860,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison ionique Ca–O',
       iupac_name: 'Oxyde de calcium',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2867,7 +2878,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 C=O, 2 C–O, coordination Ca–O',
       iupac_name: 'Carbonate de calcium',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2885,7 +2896,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Ti=O',
       iupac_name: 'Dioxyde de titane',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2903,7 +2914,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 V=O terminales + pont V–O–V',
       iupac_name: 'Pentaoxyde de divanadium',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2921,7 +2932,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons doubles Cr=O',
       iupac_name: 'Trioxyde de chrome',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2939,7 +2950,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Mn=O',
       iupac_name: 'Dioxyde de manganèse',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2957,7 +2968,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 Mn=O + 1 Mn–O–K',
       iupac_name: 'Permanganate de potassium',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -2975,7 +2986,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison Fe–O',
       iupac_name: 'Oxyde de fer(II)',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -2993,7 +3004,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Fe–Cl',
       iupac_name: 'Dichlorure de fer',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3011,7 +3022,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons Fe–Cl',
       iupac_name: 'Trichlorure de fer',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3029,7 +3040,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Co–Cl',
       iupac_name: 'Dichlorure de cobalt',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3047,7 +3058,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison Ni–O',
       iupac_name: 'Oxyde de nickel(II)',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3065,7 +3076,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison Cu–O',
       iupac_name: 'Oxyde de cuivre(II)',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3083,7 +3094,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Cu–O',
       iupac_name: 'Oxyde de cuivre(I)',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3101,7 +3112,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Cu–Cl',
       iupac_name: 'Dichlorure de cuivre',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3119,7 +3130,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 S=O, 2 S–O–Cu',
       iupac_name: 'Sulfate de cuivre(II)',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3137,7 +3148,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison Zn–O',
       iupac_name: 'Oxyde de zinc',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3155,7 +3166,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison Zn–S',
       iupac_name: 'Sulfure de zinc',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3173,7 +3184,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison covalente H–Br',
       iupac_name: 'Bromure d’hydrogène',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3190,7 +3201,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison simple Br–Br',
       iupac_name: 'Dibrome',
     },
-    reward_na: 25,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3208,7 +3219,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison Ag–Cl',
       iupac_name: 'Chlorure d’argent(I)',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3226,7 +3237,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Ag–O',
       iupac_name: 'Oxyde d’argent(I)',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3244,7 +3255,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 N=O, 2 N–O, 1 Ag–O',
       iupac_name: 'Nitrate d’argent(I)',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3262,7 +3273,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '4 liaisons Sn–Cl',
       iupac_name: 'Tétrachlorure d’étain(IV)',
     },
-    reward_na: 40,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3280,7 +3291,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison H–I',
       iupac_name: 'Iodure d’hydrogène',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3297,7 +3308,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '1 liaison simple I–I',
       iupac_name: 'Diiode',
     },
-    reward_na: 30,
+    reward_na: 2,
     difficulty_tier: 2,
   },
   {
@@ -3316,7 +3327,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       iupac_name: 'Sulfate de baryum',
       pharma_note: 'Agent de contraste radiologique digestif.',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3334,7 +3345,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '3 liaisons Au–Cl',
       iupac_name: 'Trichlorure d’or(III)',
     },
-    reward_na: 45,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3352,7 +3363,7 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: 'Liaison Hg–S',
       iupac_name: 'Sulfure de mercure(II)',
     },
-    reward_na: 35,
+    reward_na: 3,
     difficulty_tier: 3,
   },
   {
@@ -3370,16 +3381,1218 @@ const RAW_SEEDS: RawMoleculeSeed[] = [
       bonds_summary: '2 liaisons Pb=O',
       iupac_name: 'Dioxyde de plomb(IV)',
     },
-    reward_na: 40,
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+
+  // =========================================================================
+  // SOLUTIONS AQUEUSES & DISSOCIATIONS IONIQUES (R4a — Multi-composants)
+  // =========================================================================
+  {
+    slug: 'hcl-aq',
+    name_fr: 'Acide chlorhydrique (solution aqueuse)',
+    name_en: 'Hydrochloric acid (aqueous)',
+    formulaOverride: 'H3O+ + Cl-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['O', 'Cl'], [], [3, 0]),
+    fun_description_fr:
+      'Dans l’eau, l’acide chlorhydrique est totalement dissocié en ions oxonium H₃O⁺ et chlorure Cl⁻ : c’est l’acide de notre estomac !',
+    academic: {
+      geometry: 'Pyramidal trigonal (H₃O⁺) + ion sphérique Cl⁻',
+      polarity: 'Paire d’ions hydratée (acide fort)',
+      chemical_family: 'Solution acide forte',
+      bonds_summary: '3 liaisons O–H dans H₃O⁺ + contre-ion Cl⁻',
+      iupac_name: 'Chlorure d’oxonium en solution',
+      pharma_note: 'Suc gastrique physiologique (pH 1–2).',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'nacl-aq',
+    name_fr: 'Chlorure de sodium (solution)',
+    name_en: 'Sodium chloride (aqueous)',
+    formulaOverride: 'Na+ + Cl-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['Na', 'Cl'], [], [0, 0]),
+    fun_description_fr:
+      'Quand le sel de table se dissout, les ions Na⁺ et Cl⁻ se séparent librement : c’est ce qui rend l’eau salée conductrice d’électricité.',
+    academic: {
+      geometry: 'Ions monoatomiques dissociés (Na⁺, Cl⁻)',
+      polarity: 'Électrolyte fort (dissociation ionique)',
+      chemical_family: 'Solution saline neutre',
+      bonds_summary: 'Interactions électrostatiques entre Na⁺ et Cl⁻',
+      iupac_name: 'Chlorure de sodium dissocié',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'naoh-aq',
+    name_fr: 'Soude caustique (solution)',
+    name_en: 'Sodium hydroxide (aqueous)',
+    formulaOverride: 'Na+ + OH-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['Na', 'O'], [], [0, 1]),
+    fun_description_fr:
+      'Une base forte incontournable en chimie et en savonnerie : ses ions OH⁻ saponifient les graisses et neutralisent les acides.',
+    academic: {
+      geometry: 'Ion Na⁺ + anion linéaire OH⁻',
+      polarity: 'Électrolyte fort (base forte)',
+      chemical_family: 'Solution basique forte',
+      bonds_summary: '1 liaison O–H dans OH⁻ + cation Na⁺',
+      iupac_name: 'Hydroxyde de sodium en solution',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'nh4cl-aq',
+    name_fr: 'Chlorure d’ammonium (solution)',
+    name_en: 'Ammonium chloride (aqueous)',
+    formulaOverride: 'NH4+ + Cl-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['N', 'Cl'], [], [4, 0]),
+    fun_description_fr:
+      'Sa dissolution absorbe de la chaleur (réaction endothermique) : on l’utilise dans les poches réfrigérantes instantanées !',
+    academic: {
+      geometry: 'Tétraédrique (NH₄⁺) + ion sphérique Cl⁻',
+      polarity: 'Paire d’ions en solution (légèrement acide)',
+      chemical_family: 'Sel d’ammonium en solution',
+      bonds_summary: '4 liaisons N–H dans NH₄⁺ + contre-ion Cl⁻',
+      iupac_name: 'Chlorure d’ammonium en solution',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'nh4no3-aq',
+    name_fr: 'Nitrate d’ammonium (solution)',
+    name_en: 'Ammonium nitrate (aqueous)',
+    formulaOverride: 'NH4+ + NO3-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['N', 'N', 'O', 'O', 'O'], [[1, 2], [1, 3], [1, 4]], [4, 0, 0, 0, 0]),
+    fun_description_fr:
+      'Un sel très soluble composé de deux ions polyatomiques complémentaires : le cation ammonium et l’anion nitrate.',
+    academic: {
+      geometry: 'Tétraédrique (NH₄⁺) + plan trigonal (NO₃⁻)',
+      polarity: 'Électrolyte ionique polyatomique',
+      chemical_family: 'Nitrate d’ammonium en solution',
+      bonds_summary: '4 N–H (NH₄⁺) + 1 N=O et 2 N–O⁻ (NO₃⁻)',
+      iupac_name: 'Nitrate d’ammonium en solution',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'cacl2-aq',
+    name_fr: 'Chlorure de calcium (solution)',
+    name_en: 'Calcium chloride (aqueous)',
+    formulaOverride: 'Ca2+ + 2 Cl-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['Ca', 'Cl', 'Cl'], [], [0, 0, 0]),
+    fun_description_fr:
+      'Chaque ion Ca²⁺ libère deux ions Cl⁻ en solution : il fait fondre la glace sur les routes bien en dessous de 0 °C.',
+    academic: {
+      geometry: '3 ions monoatomiques dissociés (Ca²⁺, 2 Cl⁻)',
+      polarity: 'Électrolyte fort (1:2)',
+      chemical_family: 'Halogénure alcalino-terreux en solution',
+      bonds_summary: 'Dissociation ionique complète sans liaison covalente',
+      iupac_name: 'Dichlorure de calcium en solution',
+      pharma_note: 'Utilisé en perfusion contre l’hypocalcémie aiguë.',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'na2so4-aq',
+    name_fr: 'Sulfate de sodium (solution)',
+    name_en: 'Sodium sulfate (aqueous)',
+    formulaOverride: '2 Na+ + SO42-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['Na', 'Na', 'S', 'O', 'O', 'O', 'O'], [[2, 3], [2, 4], [2, 5], [2, 6]]),
+    fun_description_fr:
+      'Deux cations Na⁺ équilibrent exactement la double charge négative de l’ion sulfate tétraédrique SO₄²⁻.',
+    academic: {
+      geometry: '2 cations Na⁺ + tétraèdre SO₄²⁻',
+      polarity: 'Électrolyte fort (2:1)',
+      chemical_family: 'Sulfate alcalin en solution',
+      bonds_summary: '2 S=O + 2 S–O⁻ dans SO₄²⁻, 2 contre-ions Na⁺',
+      iupac_name: 'Sulfate de disodium en solution',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'h2so4-aq',
+    name_fr: 'Acide sulfurique (première dissociation)',
+    name_en: 'Sulfuric acid (first dissociation)',
+    formulaOverride: 'H3O+ + HSO4-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['O', 'S', 'O', 'O', 'O', 'O'], [[1, 2], [1, 3], [1, 4], [1, 5]], [3, 0, 1, 0, 0, 0]),
+    fun_description_fr:
+      'La première acidité de l’acide sulfurique est totale dans l’eau : elle forme un ion oxonium H₃O⁺ et un ion hydrogénosulfate HSO₄⁻.',
+    academic: {
+      geometry: 'Pyramidal trigonal (H₃O⁺) + tétraédrique (HSO₄⁻)',
+      polarity: 'Solution acide forte',
+      chemical_family: 'Oxoacide fort en solution',
+      bonds_summary: '3 O–H (H₃O⁺) + 2 S=O, 1 S–OH, 1 S–O⁻ (HSO₄⁻)',
+      iupac_name: 'Hydrogénosulfate d’oxonium en solution',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'nahco3-aq',
+    name_fr: 'Bicarbonate de sodium (solution)',
+    name_en: 'Sodium bicarbonate (aqueous)',
+    formulaOverride: 'Na+ + HCO3-',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['Na', 'C', 'O', 'O', 'O'], [[1, 2], [1, 3], [1, 4]], [0, 0, 0, 0, 1]),
+    fun_description_fr:
+      'En solution, le bicarbonate forme un couple tampon doux (Na⁺ + HCO₃⁻) qui régule le pH sanguin et apaise les brûlures d’estomac.',
+    academic: {
+      geometry: 'Cation Na⁺ + plan trigonal HCO₃⁻',
+      polarity: 'Électrolyte amphotère (tampon)',
+      chemical_family: 'Hydrogénocarbonate en solution',
+      bonds_summary: '1 C=O, 1 C–OH, 1 C–O⁻ + contre-ion Na⁺',
+      iupac_name: 'Hydrogénocarbonate de sodium en solution',
+      pharma_note: 'Antiacide et solution tampon alcalinisante.',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'saline-aq',
+    name_fr: 'Sérum physiologique (NaCl hydraté)',
+    name_en: 'Saline solution (Na+ + Cl- + H2O)',
+    formulaOverride: 'Na+ + Cl- + H2O',
+    charge: 0,
+    is_solution: true,
+    graph: skeletonWithH(['Na', 'Cl', 'O'], [], [0, 0, 2]),
+    fun_description_fr:
+      'Une solution isotonique d’ions Na⁺ et Cl⁻ dans l’eau pure (0,9 %) : identique au plasma sanguin pour nettoyer les yeux et perfuser.',
+    academic: {
+      geometry: 'Ions Na⁺ et Cl⁻ + molécule coudée H₂O (104,5°)',
+      polarity: 'Solution aqueuse isotonique',
+      chemical_family: 'Solution physiologique',
+      bonds_summary: '2 liaisons O–H dans H₂O + ions Na⁺ et Cl⁻',
+      iupac_name: 'Chlorure de sodium aqueux isotonique',
+      pharma_note: 'Soluté de réhydratation et de rinçage médical standard.',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+
+  // =========================================================================
+  // ENRICHISSEMENT ORGANIQUE — ALCANES, ALCÈNES, ALCYNES, FONCTIONS & CYCLES (R4b)
+  // =========================================================================
+  {
+    slug: 'pentane',
+    name_fr: 'Pentane (n-pentane)',
+    name_en: 'Pentane',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3], [3, 4]], [3, 2, 2, 2, 3]),
+    fun_description_fr:
+      'Un liquide très volatil (ébullition à 36 °C) qui bout presque dans la main et sert à gonfler les mousses isolantes.',
+    academic: {
+      geometry: 'Chaîne tétraédrique en zigzag (sp³)',
+      polarity: 'Apolaire',
+      chemical_family: 'Alcane linéaire',
+      bonds_summary: '4 liaisons C–C et 12 liaisons C–H',
+      iupac_name: 'Pentane',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'isopentane',
+    name_fr: 'Isopentane (2-méthylbutane)',
+    name_en: 'Isopentane',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3], [1, 4]], [3, 1, 2, 3, 3]),
+    fun_description_fr:
+      'Cet isomère ramifié du pentane bout dès 28 °C : il s’évapore à température ambiante dans les centrales géothermiques.',
+    academic: {
+      geometry: 'Tétraédrique ramifiée (sp³)',
+      polarity: 'Apolaire',
+      chemical_family: 'Alcane ramifié',
+      bonds_summary: '4 liaisons C–C et 12 liaisons C–H',
+      iupac_name: '2-Méthylbutane',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'neopentane',
+    name_fr: 'Néopentane (2,2-diméthylpropane)',
+    name_en: 'Neopentane',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'C'], [[0, 1], [0, 2], [0, 3], [0, 4]], [0, 3, 3, 3, 3]),
+    fun_description_fr:
+      'Une molécule presque sphérique en forme de croix parfaite : c’est le seul alcane C₅H₁₂ qui est gazeux à 20 °C !',
+    academic: {
+      geometry: 'Symétrie tétraédrique parfaite (Td)',
+      polarity: 'Apolaire',
+      chemical_family: 'Alcane ramifié',
+      bonds_summary: '4 liaisons C–C symétriques et 12 C–H',
+      iupac_name: '2,2-Diméthylpropane',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'cyclopentane',
+    name_fr: 'Cyclopentane',
+    name_en: 'Cyclopentane',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], [2, 2, 2, 2, 2]),
+    fun_description_fr:
+      'Un anneau à 5 carbones sans quasi aucune tension d’angle : il remplace les anciens gaz CFC dans l’isolation des réfrigérateurs.',
+    academic: {
+      geometry: 'Cycle à 5 chaînons en enveloppe',
+      polarity: 'Apolaire',
+      chemical_family: 'Cycloalcane',
+      bonds_summary: '5 liaisons C–C cycliques et 10 C–H',
+      iupac_name: 'Cyclopentane',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'methylpropene',
+    name_fr: 'Isobutène (méthylpropène)',
+    name_en: 'Isobutylene',
+    graph: skeletonWithH(['C', 'C', 'C', 'C'], [[0, 1], [0, 2], [0, 3]], [0, 2, 3, 3]),
+    fun_description_fr:
+      'Un alcène ramifié clé de la pétrochimie : il permet de fabriquer le caoutchouc butyle des chambres à air.',
+    academic: {
+      geometry: 'Plan trigonal autour de C=C',
+      polarity: 'Quasi apolaire',
+      chemical_family: 'Alcène ramifié',
+      bonds_summary: '1 double liaison C=C, 2 C–C et 8 C–H',
+      iupac_name: '2-Méthylpropène',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'buta-1,3-diene',
+    name_fr: 'Buta-1,3-diène',
+    name_en: '1,3-Butadiene',
+    graph: skeletonWithH(['C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3]], [2, 1, 1, 2]),
+    fun_description_fr:
+      'Deux doubles liaisons conjuguées qui polymérisent pour créer le caoutchouc synthétique des pneus de voiture.',
+    academic: {
+      geometry: 'Planaire conjuguée (sp²)',
+      polarity: 'Apolaire',
+      chemical_family: 'Diène conjugué',
+      bonds_summary: '2 doubles liaisons C=C conjuguées + 1 C–C',
+      iupac_name: 'Buta-1,3-diène',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'cyclopentene',
+    name_fr: 'Cyclopentène',
+    name_en: 'Cyclopentene',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], [1, 1, 2, 2, 2]),
+    fun_description_fr:
+      'Un cycle à 5 carbones muni d’une double liaison réactive : c’est un monomère souple utilisé pour fabriquer des élastomères spéciaux.',
+    academic: {
+      geometry: 'Cycle à 5 chaînons en enveloppe plane sur C=C',
+      polarity: 'Apolaire',
+      chemical_family: 'Cycloalcène',
+      bonds_summary: '1 double liaison C=C, 4 C–C cycliques et 8 C–H',
+      iupac_name: 'Cyclopentène',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'but-1-yne',
+    name_fr: 'But-1-yne',
+    name_en: '1-Butyne',
+    graph: skeletonWithH(['C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3]], [1, 0, 2, 3]),
+    fun_description_fr:
+      'Un alcyne vrai avec une triple liaison en bout de chaîne, dont l’hydrogène terminal est légèrement acide.',
+    academic: {
+      geometry: 'Linéaire sur C≡C–C (180°)',
+      polarity: 'Très faiblement polaire',
+      chemical_family: 'Alcyne terminal',
+      bonds_summary: '1 triple liaison C≡C, 2 C–C et 6 C–H',
+      iupac_name: 'But-1-yne',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'but-2-yne',
+    name_fr: 'But-2-yne',
+    name_en: '2-Butyne',
+    graph: skeletonWithH(['C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3]], [3, 0, 0, 3]),
+    fun_description_fr:
+      'Un alcyne interne parfaitement symétrique : ses quatre carbones forment une tige rigide linéaire en son centre.',
+    academic: {
+      geometry: 'Linéaire centrale (sp – sp)',
+      polarity: 'Apolaire',
+      chemical_family: 'Alcyne interne',
+      bonds_summary: '1 triple liaison C≡C centrale, 2 C–C et 6 C–H',
+      iupac_name: 'But-2-yne',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'butan-2-ol',
+    name_fr: 'Butan-2-ol',
+    name_en: '2-Butanol',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'O'], [[0, 1], [1, 2], [2, 3], [1, 4]], [3, 1, 2, 3, 1]),
+    fun_description_fr:
+      'Un alcool secondaire chiral : son carbone C2 porte quatre groupes différents et existe en deux images miroir.',
+    academic: {
+      geometry: 'Tétraédrique chirale autour de C2',
+      polarity: 'Polaire (liaisons hydrogène)',
+      chemical_family: 'Alcool secondaire',
+      bonds_summary: '3 C–C, 1 C–O, 1 O–H et 9 C–H',
+      iupac_name: 'Butan-2-ol',
+    },
+    auto_unlock_isomers: [
+      {
+        name_fr: '(R)-Butan-2-ol / (S)-Butan-2-ol',
+        type: 'stereoisomer',
+        note_fr: 'Énantiomères miroirs autour du carbone asymétrique C2.',
+      },
+    ],
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'tert-butanol',
+    name_fr: 'tert-Butanol (2-méthylpropan-2-ol)',
+    name_en: 'tert-Butanol',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'O'], [[0, 1], [0, 2], [0, 3], [0, 4]], [0, 3, 3, 3, 1]),
+    fun_description_fr:
+      'Un alcool tertiaire si compact et symétrique qu’il cristallise en solide dès 25 °C !',
+    academic: {
+      geometry: 'Tétraédrique ramifiée',
+      polarity: 'Polaire protique encombré',
+      chemical_family: 'Alcool tertiaire',
+      bonds_summary: '3 C–C, 1 C–O, 1 O–H et 9 C–H',
+      iupac_name: '2-Méthylpropan-2-ol',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'cyclohexanol',
+    name_fr: 'Cyclohexanol',
+    name_en: 'Cyclohexanol',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'O'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6]],
+      [1, 2, 2, 2, 2, 2, 1]
+    ),
+    fun_description_fr:
+      'Un alcool cyclique à odeur de camphre : c’est un précurseur industriel majeur de la fabrication du nylon.',
+    academic: {
+      geometry: 'Conformation chaise à 6 chaînons',
+      polarity: 'Polaire (groupe –OH)',
+      chemical_family: 'Alcool cyclique',
+      bonds_summary: '6 C–C cycliques, 1 C–O, 1 O–H et 11 C–H',
+      iupac_name: 'Cyclohexanol',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'butanal',
+    name_fr: 'Butanal',
+    name_en: 'Butanal',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'O'], [[0, 1], [1, 2], [2, 3], [3, 4]], [3, 2, 2, 1, 0]),
+    fun_description_fr:
+      'Un aldéhyde à 4 carbones dont l’odeur piquante rappelle le beurre rance à haute dose mais fruitée très dilué.',
+    academic: {
+      geometry: 'Plan trigonal sur le carbonyle C=O',
+      polarity: 'Polaire',
+      chemical_family: 'Aldéhyde',
+      bonds_summary: '1 C=O, 3 C–C et 8 C–H',
+      iupac_name: 'Butanal',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'benzaldehyde',
+    name_fr: 'Benzaldéhyde',
+    name_en: 'Benzaldehyde',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'O'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 7]],
+      [0, 1, 1, 1, 1, 1, 1, 0]
+    ),
+    fun_description_fr:
+      'La molécule responsable du parfum caractéristique de l’amande amère et des noyaux de cerise !',
+    academic: {
+      geometry: 'Planaire conjuguée (cycle aromatique + CHO)',
+      polarity: 'Polaire',
+      chemical_family: 'Aldéhyde aromatique',
+      bonds_summary: 'Cycle benzénique + 1 C–C + 1 C=O',
+      iupac_name: 'Benzaldéhyde',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'butanone',
+    name_fr: 'Butanone (méthyléthylcétone)',
+    name_en: 'Butanone',
+    graph: skeletonWithH(['C', 'C', 'C', 'C', 'O'], [[0, 1], [1, 2], [2, 3], [1, 4]], [3, 0, 2, 3, 0]),
+    fun_description_fr:
+      'Un solvant industriel ultra-efficace pour les vernis, colles et résines, cousin direct de l’acétone.',
+    academic: {
+      geometry: 'Plan trigonal sur le carbonyle C=O interne',
+      polarity: 'Polaire aprotique',
+      chemical_family: 'Cétone aliphatique',
+      bonds_summary: '1 C=O, 3 C–C et 8 C–H',
+      iupac_name: 'Butan-2-one',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'cyclohexanone',
+    name_fr: 'Cyclohexanone',
+    name_en: 'Cyclohexanone',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'O'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6]],
+      [0, 2, 2, 2, 2, 2, 0]
+    ),
+    fun_description_fr:
+      'Une cétone cyclique à odeur de menthe poivrée, intermédiaire indispensable pour synthétiser le nylon-6.',
+    academic: {
+      geometry: 'Cycle chaise avec carbonyle plan sp²',
+      polarity: 'Polaire aprotique',
+      chemical_family: 'Cétone cyclique',
+      bonds_summary: '6 C–C cycliques, 1 C=O et 10 C–H',
+      iupac_name: 'Cyclohexanone',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'acetophenone',
+    name_fr: 'Acétophénone',
+    name_en: 'Acetophenone',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'O', 'C'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 7], [6, 8]],
+      [0, 1, 1, 1, 1, 1, 0, 0, 3]
+    ),
+    fun_description_fr:
+      'La plus simple des cétones aromatiques : son arôme doux de fleur d’oranger et de cerise parfume savons et crèmes.',
+    academic: {
+      geometry: 'Cycle benzénique plan conjugué au carbonyle',
+      polarity: 'Polaire',
+      chemical_family: 'Cétone aromatique',
+      bonds_summary: 'Cycle benzénique + C=O + groupe méthyle',
+      iupac_name: '1-Phényléthan-1-one',
+    },
+    reward_na: 5,
+    difficulty_tier: 4,
+  },
+  {
+    slug: 'oxalic-acid',
+    name_fr: 'Acide oxalique',
+    name_en: 'Oxalic acid',
+    graph: skeletonWithH(['O', 'C', 'O', 'C', 'O', 'O'], [[0, 1], [1, 2], [1, 3], [3, 4], [3, 5]], [1, 0, 0, 0, 0, 1]),
+    fun_description_fr:
+      'Présent dans l’oseille et la rhubarbe, ce diacide minimaliste enlève les taches de rouille en complexant le fer !',
+    academic: {
+      geometry: 'Planaire (2 groupes carboxyle liés)',
+      polarity: 'Très polaire (diacide fort)',
+      chemical_family: 'Acide dicarboxylique',
+      bonds_summary: '1 C–C, 2 C=O, 2 C–OH et 2 O–H',
+      iupac_name: 'Acide éthanedioïque',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'succinic-acid',
+    name_fr: 'Acide succinique',
+    name_en: 'Succinic acid',
+    graph: skeletonWithH(
+      ['O', 'C', 'O', 'C', 'C', 'C', 'O', 'O'],
+      [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [5, 7]],
+      [1, 0, 0, 2, 2, 0, 0, 1]
+    ),
+    fun_description_fr:
+      'Découvert dans l’ambre fossile, ce diacide joue un rôle central dans le cycle de Krebs qui produit notre énergie cellulaire.',
+    academic: {
+      geometry: 'Chaîne C4 flexible terminée par 2 carboxyles plans',
+      polarity: 'Polaire (soluble dans l’eau)',
+      chemical_family: 'Acide dicarboxylique',
+      bonds_summary: '3 C–C, 2 C=O, 2 C–OH et 4 C–H',
+      iupac_name: 'Acide butanedioïque',
+      pharma_note: 'Métabolite clé de la respiration cellulaire (cycle de Krebs).',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'maleic-acid',
+    name_fr: 'Acide maléique',
+    name_en: 'Maleic acid',
+    graph: skeletonWithH(
+      ['O', 'C', 'O', 'C', 'C', 'C', 'O', 'O'],
+      [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [5, 7]],
+      [1, 0, 0, 1, 1, 0, 0, 1]
+    ),
+    fun_description_fr:
+      'Un diacide insaturé cis dont les deux groupes acides sont du même côté : son isomère trans est l’acide fumarique !',
+    academic: {
+      geometry: 'Planaire cis autour de C=C',
+      polarity: 'Très polaire',
+      chemical_family: 'Acide dicarboxylique insaturé',
+      bonds_summary: '1 C=C, 2 C–C, 2 C=O et 2 C–OH',
+      iupac_name: 'Acide (2Z)-but-2-ènedioïque',
+    },
+    auto_unlock_isomers: [
+      {
+        name_fr: 'Acide fumarique (trans)',
+        type: 'stereoisomer',
+        note_fr: 'Stéréoisomère trans (E) de l’acide maléique, présent dans le cycle de Krebs.',
+      },
+    ],
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'citric-acid',
+    name_fr: 'Acide citrique',
+    name_en: 'Citric acid',
+    graph: skeletonWithH(
+      ['C', 'O', 'C', 'O', 'O', 'C', 'C', 'O', 'O', 'C', 'C', 'O', 'O'],
+      [
+        [0, 1], [0, 2], [2, 3], [2, 4],
+        [0, 5], [5, 6], [6, 7], [6, 8],
+        [0, 9], [9, 10], [10, 11], [10, 12],
+      ],
+      [0, 1, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1]
+    ),
+    fun_description_fr:
+      'Le secret de l’acidité du citron ! Ce triacide à 21 atomes lance le fameux cycle de l’acide citrique dans nos mitochondries.',
+    academic: {
+      geometry: 'Centre tétraédrique portant 3 fonctions carboxyle',
+      polarity: 'Très polaire (3 pKa acides)',
+      chemical_family: 'Acide tricarboxylique (hydroxyacide)',
+      bonds_summary: '3 groupes –COOH, 1 groupe –OH et 5 C–C',
+      iupac_name: 'Acide 2-hydroxypropane-1,2,3-tricarboxylique',
+      pharma_note: 'Anticoagulant sanguin par chélation du calcium et excipient effervescent.',
+    },
+    reward_na: 8,
+    difficulty_tier: 5,
+  },
+  {
+    slug: 'acrylic-acid',
+    name_fr: 'Acide acrylique',
+    name_en: 'Acrylic acid',
+    graph: skeletonWithH(['C', 'C', 'C', 'O', 'O'], [[0, 1], [1, 2], [2, 3], [2, 4]], [2, 1, 0, 0, 1]),
+    fun_description_fr:
+      'Le monomère à la base des résines acryliques et des polymères superabsorbants capables de retenir 300 fois leur poids en eau.',
+    academic: {
+      geometry: 'Planaire conjuguée (C=C–C=O)',
+      polarity: 'Polaire',
+      chemical_family: 'Acide carboxylique insaturé',
+      bonds_summary: '1 C=C, 1 C–C, 1 C=O et 1 C–OH',
+      iupac_name: 'Acide prop-2-énoïque',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'ethyl-formate',
+    name_fr: 'Formiate d’éthyle',
+    name_en: 'Ethyl formate',
+    graph: skeletonWithH(['C', 'O', 'O', 'C', 'C'], [[0, 1], [0, 2], [2, 3], [3, 4]], [1, 0, 0, 2, 3]),
+    fun_description_fr:
+      'Cet ester au parfum de rhum et de framboise a même été détecté dans les nuages moléculaires au cœur de la Voie lactée !',
+    academic: {
+      geometry: 'Groupe ester plan + chaîne éthyle',
+      polarity: 'Modérément polaire',
+      chemical_family: 'Ester carboxylique',
+      bonds_summary: '1 C=O, 2 C–O, 1 C–C et 6 C–H',
+      iupac_name: 'Méthanoate d’éthyle',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'propyl-acetate',
+    name_fr: 'Acétate de propyle',
+    name_en: 'Propyl acetate',
+    graph: skeletonWithH(
+      ['C', 'C', 'O', 'O', 'C', 'C', 'C'],
+      [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6]],
+      [3, 0, 0, 0, 2, 2, 3]
+    ),
+    fun_description_fr:
+      'Un ester fruité à l’odeur fraîche de poire mûre, couramment employé en parfumerie et comme solvant doux.',
+    academic: {
+      geometry: 'Ester plan + chaîne propyle flexible',
+      polarity: 'Modérément polaire',
+      chemical_family: 'Ester carboxylique',
+      bonds_summary: '1 C=O, 2 C–O, 3 C–C et 10 C–H',
+      iupac_name: 'Éthanoate de propyle',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'methyl-salicylate',
+    name_fr: 'Salicylate de méthyle',
+    name_en: 'Methyl salicylate',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'O', 'O', 'C', 'O'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 7], [6, 8], [8, 9], [1, 10]],
+      [0, 0, 1, 1, 1, 1, 0, 0, 0, 3, 1]
+    ),
+    fun_description_fr:
+      'L’essence de gaulthérie (« wintergreen »), célèbre odeur des baumes chauffants pour sportifs : c’est un cousin direct de l’aspirine !',
+    academic: {
+      geometry: 'Cycle aromatique plan avec liaison H intramoléculaire',
+      polarity: 'Modérément polaire',
+      chemical_family: 'Ester phénolique aromatique',
+      bonds_summary: 'Cycle benzénique + fonction ester + groupe phénol –OH',
+      iupac_name: '2-Hydroxybenzoate de méthyle',
+      pharma_note: 'Analgésique et rubéfiant topique contre les douleurs musculaires.',
+    },
+    reward_na: 5,
+    difficulty_tier: 4,
+  },
+  {
+    slug: 'tetrahydrofuran',
+    name_fr: 'Tétrahydrofurane (THF)',
+    name_en: 'Tetrahydrofuran',
+    graph: skeletonWithH(['O', 'C', 'C', 'C', 'C'], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], [0, 2, 2, 2, 2]),
+    fun_description_fr:
+      'Un éther cyclique à 5 atomes ultra-polyvalent : c’est l’un des solvants favoris des chimistes pour les réactions de Grignard.',
+    academic: {
+      geometry: 'Cycle à 5 chaînons en enveloppe',
+      polarity: 'Polaire aprotique',
+      chemical_family: 'Éther cyclique (hétérocycle)',
+      bonds_summary: '2 C–O, 3 C–C cycliques et 8 C–H',
+      iupac_name: 'Oxolane',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: '1,4-dioxane',
+    name_fr: '1,4-Dioxane',
+    name_en: '1,4-Dioxane',
+    graph: skeletonWithH(['O', 'C', 'C', 'O', 'C', 'C'], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]], [0, 2, 2, 0, 2, 2]),
+    fun_description_fr:
+      'Un cycle à 6 chaînons symétrique contenant deux oxygènes opposés : sa symétrie annule son moment dipolaire malgré ses liaisons C–O !',
+    academic: {
+      geometry: 'Conformation chaise centro-symétrique (C₂h)',
+      polarity: 'Faiblement polaire (moment dipolaire quasi nul)',
+      chemical_family: 'Diéther cyclique',
+      bonds_summary: '4 C–O, 2 C–C et 8 C–H',
+      iupac_name: '1,4-Dioxane',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'anisole',
+    name_fr: 'Anisole (méthoxybenzène)',
+    name_en: 'Anisole',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'O', 'C'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 7]],
+      [0, 1, 1, 1, 1, 1, 0, 3]
+    ),
+    fun_description_fr:
+      'Un éther aromatique à l’odeur agréable d’anis et de fenouil, très utilisé en parfumerie et en synthèse organique.',
+    academic: {
+      geometry: 'Cycle benzénique plan + pont éther C–O–CH₃',
+      polarity: 'Faiblement polaire',
+      chemical_family: 'Éther aromatique',
+      bonds_summary: 'Cycle benzénique + 2 liaisons C–O + 8 C–H',
+      iupac_name: 'Méthoxybenzène',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'trimethylamine',
+    name_fr: 'Triméthylamine',
+    name_en: 'Trimethylamine',
+    graph: skeletonWithH(['N', 'C', 'C', 'C'], [[0, 1], [0, 2], [0, 3]], [0, 3, 3, 3]),
+    fun_description_fr:
+      'Cette amine tertiaire en pyramide est responsable de l’odeur caractéristique du poisson… qui disparaît avec un filet de citron acide !',
+    academic: {
+      geometry: 'Pyramidal trigonal autour de N',
+      polarity: 'Modérément polaire (base de Brønsted)',
+      chemical_family: 'Amine tertiaire',
+      bonds_summary: '3 liaisons C–N et 9 C–H',
+      iupac_name: 'N,N-Diméthylméthanamine',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'ethylenediamine',
+    name_fr: 'Éthylènediamine',
+    name_en: 'Ethylenediamine',
+    graph: skeletonWithH(['N', 'C', 'C', 'N'], [[0, 1], [1, 2], [2, 3]], [2, 2, 2, 2]),
+    fun_description_fr:
+      'Une diamine bidentate capable d’attraper les ions métalliques comme une pince moléculaire pour former des complexes stables.',
+    academic: {
+      geometry: 'Chaîne tétraédrique portant 2 groupes –NH₂',
+      polarity: 'Polaire (ligand chélatant)',
+      chemical_family: 'Diamine aliphatique',
+      bonds_summary: '1 C–C, 2 C–N, 4 N–H et 4 C–H',
+      iupac_name: 'Éthane-1,2-diamine',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'formamide',
+    name_fr: 'Formamide',
+    name_en: 'Formamide',
+    graph: skeletonWithH(['C', 'O', 'N'], [[0, 1], [0, 2]], [1, 0, 2]),
+    fun_description_fr:
+      'Le plus petit des amides : ce liquide très polaire pourrait avoir joué un rôle clé dans l’apparition des premières bases de l’ARN.',
+    academic: {
+      geometry: 'Planaire (résonance amide C–N partiellement double)',
+      polarity: 'Très polaire (constante diélectrique élevée)',
+      chemical_family: 'Amide primaire',
+      bonds_summary: '1 C=O, 1 C–N, 2 N–H et 1 C–H',
+      iupac_name: 'Méthanamide',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'acetamide',
+    name_fr: 'Acétamide',
+    name_en: 'Acetamide',
+    graph: skeletonWithH(['C', 'C', 'O', 'N'], [[0, 1], [1, 2], [1, 3]], [3, 0, 0, 2]),
+    fun_description_fr:
+      'Un cristal blanc dérivé du vinaigre et de l’ammoniac : il illustre la liaison peptidique qui relie les protéines entre elles.',
+    academic: {
+      geometry: 'Groupe amide plan sp² + méthyle tétraédrique',
+      polarity: 'Très polaire (liaisons H intermoléculaires)',
+      chemical_family: 'Amide primaire',
+      bonds_summary: '1 C–C, 1 C=O, 1 C–N, 2 N–H et 3 C–H',
+      iupac_name: 'Éthanamide',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'dimethylformamide',
+    name_fr: 'Diméthylformamide (DMF)',
+    name_en: 'Dimethylformamide',
+    graph: skeletonWithH(['C', 'O', 'N', 'C', 'C'], [[0, 1], [0, 2], [2, 3], [2, 4]], [1, 0, 0, 3, 3]),
+    fun_description_fr:
+      'Un solvant polaire aprotique star des synthèses pharmaceutiques : il dissout aussi bien les sels que les polymères plastiques.',
+    academic: {
+      geometry: 'Plan autour de C(=O)–N(CH₃)₂',
+      polarity: 'Très polaire aprotique',
+      chemical_family: 'Amide tertiaire',
+      bonds_summary: '1 C=O, 3 C–N et 7 C–H',
+      iupac_name: 'N,N-Diméthylméthanamide',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'alanine',
+    name_fr: 'Alanine',
+    name_en: 'Alanine',
+    graph: skeletonWithH(['N', 'C', 'C', 'C', 'O', 'O'], [[0, 1], [1, 2], [1, 3], [3, 4], [3, 5]], [2, 1, 3, 0, 0, 1]),
+    fun_description_fr:
+      'L’un des 20 acides aminés essentiels à la construction de nos protéines : juste une glycine dotée d’un petit groupe méthyle !',
+    academic: {
+      geometry: 'Carbone α tétraédrique chiral',
+      polarity: 'Très polaire (zwitterion dans l’eau)',
+      chemical_family: 'Acide α-aminé',
+      bonds_summary: '1 C–N, 2 C–C, 1 C=O, 1 C–OH',
+      iupac_name: 'Acide 2-aminopropanoïque',
+      pharma_note: 'Acide aminé protéinogène majeur impliqué dans le métabolisme du glucose.',
+    },
+    auto_unlock_isomers: [
+      {
+        name_fr: 'L-Alanine / D-Alanine',
+        type: 'stereoisomer',
+        note_fr: 'La forme L compose nos protéines ; la forme D entre dans la paroi bactérienne.',
+      },
+    ],
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'serine',
+    name_fr: 'Sérine',
+    name_en: 'Serine',
+    graph: skeletonWithH(
+      ['N', 'C', 'C', 'O', 'C', 'O', 'O'],
+      [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [4, 6]],
+      [2, 1, 2, 1, 0, 0, 1]
+    ),
+    fun_description_fr:
+      'Isolée à l’origine dans la soie, cette brique protéique porte un groupe alcool –OH essentiel au site actif de nombreuses enzymes.',
+    academic: {
+      geometry: 'Carbone α tétraédrique chiral',
+      polarity: 'Très polaire hydrophile',
+      chemical_family: 'Acide α-aminé hydroxylé',
+      bonds_summary: '1 C–N, 2 C–C, 1 C–OH alcool, 1 –COOH',
+      iupac_name: 'Acide 2-amino-3-hydroxypropanoïque',
+      pharma_note: 'Précurseur de neurotransmetteurs et constituant des phospholipides membranaires.',
+    },
+    auto_unlock_isomers: [
+      {
+        name_fr: 'L-Sérine / D-Sérine',
+        type: 'stereoisomer',
+        note_fr: 'La D-sérine agit comme co-agoniste des récepteurs NMDA cérébraux.',
+      },
+    ],
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'cysteine',
+    name_fr: 'Cystéine',
+    name_en: 'Cysteine',
+    graph: skeletonWithH(
+      ['N', 'C', 'C', 'S', 'C', 'O', 'O'],
+      [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [4, 6]],
+      [2, 1, 2, 1, 0, 0, 1]
+    ),
+    fun_description_fr:
+      'Grâce à son groupe thiol soufré –SH, deux cystéines forment des ponts disulfure qui sculptent nos protéines et donnent leurs boucles aux cheveux !',
+    academic: {
+      geometry: 'Carbone α tétraédrique chiral',
+      polarity: 'Polaire (groupe thiol –SH réactif)',
+      chemical_family: 'Acide α-aminé soufré',
+      bonds_summary: '1 C–S, 1 S–H, 1 C–N, 2 C–C, 1 –COOH',
+      iupac_name: 'Acide 2-amino-3-sulfanylpropanoïque',
+      pharma_note: 'Précurseur du glutathion antioxydant (dérivé N-acétylcystéine mucolytique).',
+    },
+    auto_unlock_isomers: [
+      {
+        name_fr: 'L-Cystéine / D-Cystéine',
+        type: 'stereoisomer',
+        note_fr: 'Seule la L-cystéine est incorporée dans les protéines humaines.',
+      },
+    ],
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'nitromethane',
+    name_fr: 'Nitrométhane',
+    name_en: 'Nitromethane',
+    graph: skeletonWithH(['C', 'N', 'O', 'O'], [[0, 1], [1, 2], [1, 3]], [3, 0, 0, 0]),
+    fun_description_fr:
+      'Un liquide riche en oxygène interne qui sert de carburant haute performance pour les dragsters et les moteurs de modélisme.',
+    academic: {
+      geometry: 'Méthyle tétraédrique + groupe –NO₂ plan',
+      polarity: 'Très polaire',
+      chemical_family: 'Composé nitré aliphatique',
+      bonds_summary: '1 C–N, 1 N=O, 1 N–O⁻ (résonance) et 3 C–H',
+      iupac_name: 'Nitrométhane',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'nitrobenzene',
+    name_fr: 'Nitrobenzène',
+    name_en: 'Nitrobenzene',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'N', 'O', 'O'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 7], [6, 8]],
+      [0, 1, 1, 1, 1, 1, 0, 0, 0]
+    ),
+    fun_description_fr:
+      'Un liquide jaune pâle huileux obtenu par nitration du benzène, point de départ industriel vers l’aniline et le paracétamol.',
+    academic: {
+      geometry: 'Planaire conjuguée (cycle benzénique + –NO₂)',
+      polarity: 'Fortement polaire',
+      chemical_family: 'Composé nitré aromatique',
+      bonds_summary: 'Cycle benzénique + C–N + groupe –NO₂',
+      iupac_name: 'Nitrobenzène',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'chloromethane',
+    name_fr: 'Chlorométhane',
+    name_en: 'Chloromethane',
+    graph: skeletonWithH(['C', 'Cl'], [[0, 1]], [3, 0]),
+    fun_description_fr:
+      'Un gaz produit naturellement par les océans et les feux de forêt, utilisé industriellement pour fabriquer les silicones.',
+    academic: {
+      geometry: 'Tétraédrique (C₃v)',
+      polarity: 'Polaire',
+      chemical_family: 'Halogénoalcane (chloré)',
+      bonds_summary: '1 liaison C–Cl et 3 liaisons C–H',
+      iupac_name: 'Chlorométhane',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'chloroethane',
+    name_fr: 'Chloroéthane',
+    name_en: 'Chloroethane',
+    graph: skeletonWithH(['C', 'C', 'Cl'], [[0, 1], [1, 2]], [3, 2, 0]),
+    fun_description_fr:
+      'En s’évaporant instantanément à 12 °C sur la peau, ce gaz liquéfié produit un froid intense utilisé en spray anesthésiant local !',
+    academic: {
+      geometry: 'Tétraédrique',
+      polarity: 'Polaire',
+      chemical_family: 'Halogénoalcane (chloré)',
+      bonds_summary: '1 C–C, 1 C–Cl et 5 C–H',
+      iupac_name: 'Chloroéthane',
+      pharma_note: 'Cryoanesthésique topique de courte durée par évaporation rapide.',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'bromoethane',
+    name_fr: 'Bromoéthane',
+    name_en: 'Bromoethane',
+    graph: skeletonWithH(['C', 'C', 'Br'], [[0, 1], [1, 2]], [3, 2, 0]),
+    fun_description_fr:
+      'Un réactif électrophile précieux en synthèse organique pour greffer facilement des chaînes éthyle sur d’autres molécules.',
+    academic: {
+      geometry: 'Tétraédrique',
+      polarity: 'Polaire',
+      chemical_family: 'Halogénoalcane (bromé)',
+      bonds_summary: '1 C–C, 1 C–Br et 5 C–H',
+      iupac_name: 'Bromoéthane',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'iodomethane',
+    name_fr: 'Iodométhane (iodure de méthyle)',
+    name_en: 'Iodomethane',
+    graph: skeletonWithH(['C', 'I'], [[0, 1]], [3, 0]),
+    fun_description_fr:
+      'Un liquide dense à cause du lourd atome d’iode : c’est l’agent de méthylation le plus réactif de la chimie organique.',
+    academic: {
+      geometry: 'Tétraédrique (C₃v)',
+      polarity: 'Polaire',
+      chemical_family: 'Halogénoalcane (iodé)',
+      bonds_summary: '1 liaison C–I et 3 liaisons C–H',
+      iupac_name: 'Iodométhane',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'chlorobenzene',
+    name_fr: 'Chlorobenzène',
+    name_en: 'Chlorobenzene',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'Cl'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6]],
+      [0, 1, 1, 1, 1, 1, 0]
+    ),
+    fun_description_fr:
+      'Un solvant aromatique à haut point d’ébullition (132 °C) et précurseur robuste de colorants et de principes actifs.',
+    academic: {
+      geometry: 'Planaire (cycle aromatique substitué)',
+      polarity: 'Faiblement polaire',
+      chemical_family: 'Halogénure d’aryle',
+      bonds_summary: 'Cycle benzénique + 1 liaison C–Cl + 5 C–H',
+      iupac_name: 'Chlorobenzène',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'methanethiol',
+    name_fr: 'Méthanethiol (méthylmercaptan)',
+    name_en: 'Methanethiol',
+    graph: skeletonWithH(['C', 'S'], [[0, 1]], [3, 1]),
+    fun_description_fr:
+      'L’équivalent soufré du méthanol : son odeur de chou pourri sert en traces infimes à odoriser le gaz naturel pour détecter les fuites !',
+    academic: {
+      geometry: 'Coudée autour du soufre (~96°)',
+      polarity: 'Faiblement polaire',
+      chemical_family: 'Thiol (organosoufré)',
+      bonds_summary: '1 C–S, 1 S–H et 3 C–H',
+      iupac_name: 'Méthanethiol',
+    },
+    reward_na: 2,
+    difficulty_tier: 2,
+  },
+  {
+    slug: 'dimethyl-sulfoxide',
+    name_fr: 'Diméthylsulfoxyde (DMSO)',
+    name_en: 'Dimethyl sulfoxide',
+    graph: skeletonWithH(['C', 'S', 'C', 'O'], [[0, 1], [1, 2], [1, 3]], [3, 0, 3, 0]),
+    fun_description_fr:
+      'Un solvant cryoprotecteur magique qui traverse la peau instantanément et empêche les cellules congelées d’éclater !',
+    academic: {
+      geometry: 'Pyramidal trigonal autour du soufre',
+      polarity: 'Très polaire aprotique',
+      chemical_family: 'Sulfoxyde (organosoufré)',
+      bonds_summary: '2 C–S, 1 S=O et 6 C–H',
+      iupac_name: 'Méthylsulfinylméthane',
+      pharma_note: 'Cryoprotecteur cellulaire et solvant transdermique en laboratoire.',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'catechol',
+    name_fr: 'Catéchol (pyrocatéchine)',
+    name_en: 'Catechol',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'O', 'O'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [1, 7]],
+      [0, 0, 1, 1, 1, 1, 1, 1]
+    ),
+    fun_description_fr:
+      'Deux groupes –OH voisins sur un noyau benzénique : c’est le motif chimique qui donne naissance à la dopamine et à l’adrénaline !',
+    academic: {
+      geometry: 'Planaire aromatique (ortho-diphénol)',
+      polarity: 'Polaire',
+      chemical_family: 'Diphénol aromatique',
+      bonds_summary: 'Cycle benzénique + 2 liaisons C–OH en position ortho',
+      iupac_name: 'Benzène-1,2-diol',
+      pharma_note: 'Motif catécholamine fondamental de la dopamine et de la noradrénaline.',
+    },
+    reward_na: 5,
+    difficulty_tier: 4,
+  },
+  {
+    slug: 'naphthalene',
+    name_fr: 'Naphtalène',
+    name_en: 'Naphthalene',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [4, 6], [6, 7], [7, 8], [8, 9], [9, 5]],
+      [1, 1, 1, 1, 0, 0, 1, 1, 1, 1]
+    ),
+    fun_description_fr:
+      'Deux cycles benzéniques soudés l’un à l’autre : c’est la célèbre molécule blanche des anciennes boules antimites.',
+    academic: {
+      geometry: 'Bicyclique parfaitement planaire (10 électrons π)',
+      polarity: 'Apolaire',
+      chemical_family: 'Hydrocarbure aromatique polycyclique (HAP)',
+      bonds_summary: '11 liaisons C–C/C=C aromatiques conjuguées et 8 C–H',
+      iupac_name: 'Naphtalène',
+    },
+    reward_na: 5,
+    difficulty_tier: 4,
+  },
+  {
+    slug: 'indole',
+    name_fr: 'Indole',
+    name_en: 'Indole',
+    graph: skeletonWithH(
+      ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'N'],
+      [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [4, 6], [6, 7], [7, 8], [8, 5]],
+      [1, 1, 1, 1, 0, 0, 1, 1, 1]
+    ),
+    fun_description_fr:
+      'Un cycle benzénique fusionné à un cycle azoté à 5 atomes : ce squelette bicyclique forme le tryptophane et la sérotonine !',
+    academic: {
+      geometry: 'Hétérocycle bicyclique aromatique plan (10 π)',
+      polarity: 'Modérément polaire',
+      chemical_family: 'Hétérocycle azoté aromatique',
+      bonds_summary: 'Système aromatique bicyclique à 8 C + 1 N–H',
+      iupac_name: '1H-Indole',
+      pharma_note: 'Noyau central de la sérotonine, de la mélatonine et de nombreux alcaloïdes.',
+    },
+    reward_na: 5,
+    difficulty_tier: 4,
+  },
+  {
+    slug: 'imidazole',
+    name_fr: 'Imidazole',
+    name_en: 'Imidazole',
+    graph: skeletonWithH(['N', 'C', 'N', 'C', 'C'], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], [1, 1, 0, 1, 1]),
+    fun_description_fr:
+      'Un anneau aromatique à 5 atomes avec deux azotes aux rôles opposés : il capte et libère les protons au cœur de l’hémoglobine.',
+    academic: {
+      geometry: 'Cycle aromatique plan à 5 chaînons (6 π)',
+      polarity: 'Polaire amphotère',
+      chemical_family: 'Hétérocycle diazoté (azole)',
+      bonds_summary: 'Cycle conjugué à 3 C et 2 N (1 N–H, 1 N=C)',
+      iupac_name: '1H-Imidazole',
+      pharma_note: 'Chaîne latérale de l’histidine et noyau des antifongiques azolés.',
+    },
+    reward_na: 3,
+    difficulty_tier: 3,
+  },
+  {
+    slug: 'acetyl-chloride',
+    name_fr: 'Chlorure d’acétyle',
+    name_en: 'Acetyl chloride',
+    graph: skeletonWithH(['C', 'C', 'O', 'Cl'], [[0, 1], [1, 2], [1, 3]], [3, 0, 0, 0]),
+    fun_description_fr:
+      'Un dérivé d’acide hyper-réactif qui réagit vivement avec l’eau et sert à fabriquer l’aspirine à partir de l’acide salicylique.',
+    academic: {
+      geometry: 'Plan trigonal sur le carbonyle C(=O)Cl',
+      polarity: 'Polaire',
+      chemical_family: 'Halogénure d’acyle',
+      bonds_summary: '1 C–C, 1 C=O, 1 C–Cl et 3 C–H',
+      iupac_name: 'Chlorure d’éthanoyle',
+    },
+    reward_na: 3,
     difficulty_tier: 3,
   },
 ];
 
 // Build full MoleculeDefinition objects with exact engine-computed hashes, formulas, and isomer groups
+const RAW_SLUGS = new Set(RAW_SEEDS.map((seed) => seed.slug));
+// The graph matcher cannot distinguish duplicate aliases or cis/trans acids without stereochemistry.
+const REDUNDANT_EXTRA_SLUGS = new Set([
+  'buta-1-3-diene',
+  'isobutene',
+  'dioxane',
+  'dmf',
+  'dmso',
+]);
+const ALL_SEEDS: RawMoleculeSeed[] = [
+  ...RAW_SEEDS.filter((seed) => seed.slug !== 'maleic-acid'),
+  ...EXTRA_MOLECULE_SPECS.filter(
+    (seed) => !RAW_SLUGS.has(seed.slug) && !REDUNDANT_EXTRA_SLUGS.has(seed.slug)
+  ).map(
+    ({ heavy, edges, hCounts, ...seed }) => ({
+      ...seed,
+      graph: skeletonWithH(heavy, edges, hCounts),
+    })
+  ),
+];
+
 function buildMolecules(): MoleculeDefinition[] {
-  const prelim = RAW_SEEDS.map((seed) => {
+  const prelim = ALL_SEEDS.map((seed) => {
     const charge = seed.charge ?? 0;
     const { nodes, edges } = parseRawMoleculeGraph(seed.graph, charge);
+    const isSolution = seed.is_solution ?? !isConnectedGraph(nodes, edges);
     const hillFormula = computeHillFormula(nodes, charge);
     const displayFormula = seed.formulaOverride ?? computeDisplayFormula(nodes, charge);
     const hash = computeCanonicalGraphHash(nodes, edges, charge);
@@ -3394,7 +4607,7 @@ function buildMolecules(): MoleculeDefinition[] {
       molarMass += atom.atomic_mass;
       if (atom.period > maxAtomPeriod) maxAtomPeriod = atom.period;
     }
-    const minPeriodRequired = charge !== 0 ? Math.max(3, maxAtomPeriod) : maxAtomPeriod;
+    const minPeriodRequired = charge !== 0 || isSolution ? Math.max(3, maxAtomPeriod) : maxAtomPeriod;
 
     return {
       hillFormula,
@@ -3409,6 +4622,7 @@ function buildMolecules(): MoleculeDefinition[] {
         },
         charge,
         is_ion: charge !== 0,
+        is_solution: isSolution,
         isomer_group_key: null as string | null,
         auto_unlock_isomers: seed.auto_unlock_isomers ?? null,
         name_fr: seed.name_fr,
@@ -3420,7 +4634,7 @@ function buildMolecules(): MoleculeDefinition[] {
         },
         atom_count: nodes.length,
         min_period_required: minPeriodRequired,
-        reward_na: seed.reward_na,
+        reward_na: TIER_REWARD_NA[seed.difficulty_tier],
         difficulty_tier: seed.difficulty_tier,
         has_ring: ring,
         atom_composition: composition,
@@ -3428,15 +4642,17 @@ function buildMolecules(): MoleculeDefinition[] {
     };
   });
 
-  // Automatically detect constitutional isomer groups (same Hill formula & charge, count >= 2)
+  // Automatically detect constitutional isomer groups (same Hill formula & charge, count >= 2, excluding solutions)
   const hillCounts = new Map<string, number>();
   for (const item of prelim) {
+    if (item.def.is_solution) continue;
     hillCounts.set(item.hillFormula, (hillCounts.get(item.hillFormula) ?? 0) + 1);
   }
 
   return prelim.map(({ hillFormula, def }) => ({
     ...def,
-    isomer_group_key: (hillCounts.get(hillFormula) ?? 0) >= 2 ? hillFormula : null,
+    isomer_group_key:
+      !def.is_solution && (hillCounts.get(hillFormula) ?? 0) >= 2 ? hillFormula : null,
   }));
 }
 
