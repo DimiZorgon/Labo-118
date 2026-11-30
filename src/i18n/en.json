@@ -181,6 +181,8 @@
     "filterDiscovered": "Discovered",
     "showDiscovered": "Show discovered",
     "hideDiscovered": "Hide discovered",
+    "hideIsomerFamilies": "Hide isomer families",
+    "showIsomerFamilies": "Show isomer families",
     "filterIons": "Ions",
     "filterIsomers": "Isomers",
     "filterRings": "Rings",

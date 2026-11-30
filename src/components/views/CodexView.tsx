@@ -54,13 +54,14 @@ export function CodexView({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<CodexFilter>('all');
   const [showDiscovered, setShowDiscovered] = useState(initialShowDiscovered);
+  const [hideIsomerFamilies, setHideIsomerFamilies] = useState(false);
   const [atomFilterZ, setAtomFilterZ] = useState<number>(initialAtomFilterZ);
   const [selectedMol, setSelectedMol] = useState<MoleculeDefinition | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(120);
 
   useEffect(() => {
     setVisibleLimit(120);
-  }, [query, filter, showDiscovered, atomFilterZ]);
+  }, [query, filter, showDiscovered, hideIsomerFamilies, atomFilterZ]);
 
   const discoveredSet = useMemo(() => new Set(Object.keys(discoveredMolecules)), [discoveredMolecules]);
   const unlockedSet = useMemo(() => new Set(unlockedAtoms), [unlockedAtoms]);
@@ -88,6 +89,7 @@ export function CodexView({
     return MOLECULES.filter((m) => {
       const isFound = discoveredSet.has(m.id);
       if (!showDiscovered && isFound) return false;
+      if (hideIsomerFamilies && m.isomer_group_key) return false;
       if (filter === 'ions' && !m.is_ion) return false;
       if (filter === 'isomers' && !m.isomer_group_key) return false;
       if (filter === 'rings' && !m.has_ring) return false;
@@ -102,7 +104,7 @@ export function CodexView({
         m.academic_info_json.chemical_family.toLowerCase().includes(q)
       );
     });
-  }, [query, filter, showDiscovered, atomFilterZ, discoveredSet]);
+  }, [query, filter, showDiscovered, hideIsomerFamilies, atomFilterZ, discoveredSet]);
 
   // Separate isomer groups (for native <details> accordion) and standalone molecules
   const { isomerGroups, standalones } = useMemo(() => {
@@ -242,6 +244,14 @@ export function CodexView({
             className="neo-btn touch-target px-2.5 py-1.5 text-xs"
           >
             {t(showDiscovered ? 'codex.hideDiscovered' : 'codex.showDiscovered', undefined, locale)}
+          </button>
+          <button
+            type="button"
+            aria-pressed={hideIsomerFamilies}
+            onClick={() => setHideIsomerFamilies((hidden) => !hidden)}
+            className="neo-btn touch-target px-2.5 py-1.5 text-xs"
+          >
+            {t(hideIsomerFamilies ? 'codex.showIsomerFamilies' : 'codex.hideIsomerFamilies', undefined, locale)}
           </button>
         </div>
 

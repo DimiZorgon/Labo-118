@@ -165,6 +165,7 @@ describe('R2 & R3 UI/i18n Requirements', () => {
 
       const defaultHtml = renderToStaticMarkup(<CodexView />);
       expect(defaultHtml).toContain(fr.codex.showDiscovered);
+      expect(defaultHtml).toContain(fr.codex.hideIsomerFamilies);
       expect(defaultHtml).toContain('aria-pressed="false"');
       expect(defaultHtml).not.toContain('Dihydrogène');
       expect(defaultHtml).not.toContain('>Eau<');

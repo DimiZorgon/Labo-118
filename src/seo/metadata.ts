@@ -4,7 +4,7 @@ export type SeoLocale = 'fr' | 'en';
 
 export const SITE_URL = 'https://labo-118.noullez.com';
 export const SITE_NAME = 'Labo 118';
-export const MOLECULE_COUNT = 550;
+export const MOLECULE_COUNT = 1158;
 export const ELEMENT_COUNT = 118;
 
 export interface RouteSeoConfig {
@@ -31,18 +31,18 @@ export const ROUTE_CONFIGS: RouteSeoConfig[] = [
     path: '/',
     title: 'Labo 118 — Alchimie Périodique | Laboratoire 3D de Chimie & 118 Éléments',
     description:
-      'Assemblez des atomes en 3D, synthétisez 550 molécules, ions et isomères et débloquez les 118 éléments du tableau périodique dans un jeu éducatif gratuit hors-ligne.',
+      'Assemblez des atomes en 3D, synthétisez 1158 molécules, ions et isomères et débloquez les 118 éléments du tableau périodique dans un jeu éducatif gratuit hors-ligne.',
     keywords:
       'chimie 3D, tableau périodique interactif, jeu éducatif chimie, molécules 3D, VSEPR, isomères, ions, oxydo-réduction, Labo 118, alchimie périodique',
     ogImage: '/og-image-fr.png',
-    ogImageAlt: 'Labo 118 — Alchimie Périodique : laboratoire 3D interactif de chimie avec 550 molécules et 118 éléments',
+    ogImageAlt: 'Labo 118 — Alchimie Périodique : laboratoire 3D interactif de chimie avec 1158 molécules et 118 éléments',
     breadcrumbName: 'Laboratoire 3D',
     h1: 'Labo 118 — Laboratoire 3D de Chimie & Alchimie Périodique',
     noscriptSummary:
-      'Jeu éducatif et simulateur moléculaire 3D dans le navigateur : commencez avec l’Hydrogène (H), assemblez vos atomes selon la géométrie VSEPR, découvrez 550 molécules (ions, cycles, isomères de constitution, espèces redox) et complétez les 118 éléments du tableau périodique.',
+      'Jeu éducatif et simulateur moléculaire 3D dans le navigateur : commencez avec l’Hydrogène (H), assemblez vos atomes selon la géométrie VSEPR, découvrez 1158 molécules (ions, cycles, isomères de constitution, espèces redox) et complétez les 118 éléments du tableau périodique.',
     noscriptHighlights: [
       'Paillasse 3D temps réel (Three.js) avec aimantation des liaisons simples, doubles et triples',
-      '550 molécules, 57 ions, 116 composés cycliques et 29 familles d’isomères de constitution',
+      '1158 molécules, 57 ions, 116 composés cycliques et 29 familles d’isomères de constitution',
       'Mode Découverte (simplifié) et Mode Chimiste Strict (règle de l’octet et valences)',
       '100 % local dans le navigateur : aucune inscription requise, sauvegarde automatique',
     ],
@@ -74,15 +74,15 @@ export const ROUTE_CONFIGS: RouteSeoConfig[] = [
     view: 'codex',
     locale: 'fr',
     path: '/codex/',
-    title: 'Codex des 550 Molécules, Ions & Isomères 3D | Labo 118',
+    title: 'Codex des 1158 Molécules, Ions & Isomères 3D | Labo 118',
     description:
-      'Parcourez le Codex de 550 molécules réelles en 3D : chimie organique, biomolécules, médicaments, ions polyatomiques, sels redox et isomères de constitution.',
+      'Parcourez le Codex de 1158 molécules réelles en 3D : chimie organique, biomolécules, médicaments, ions polyatomiques, sels redox et isomères de constitution.',
     keywords:
       'codex molécules, chimie organique, isomères de constitution, ions polyatomiques, oxydo-réduction, paracétamol, caféine, ADN, Labo 118',
     ogImage: '/og-image-fr.png',
-    ogImageAlt: 'Codex de 550 molécules et isomères en 3D dans Labo 118',
+    ogImageAlt: 'Codex de 1158 molécules et isomères en 3D dans Labo 118',
     breadcrumbName: 'Codex',
-    h1: 'Codex des 550 Molécules, Ions & Isomères',
+    h1: 'Codex des 1158 Molécules, Ions & Isomères',
     noscriptSummary:
       'Encyclopédie moléculaire interactive classée par filtres (Ions, Cycles, Isomères, Atome contenu) avec prévisualisation 3D, nom IUPAC, géométrie VSEPR, masse molaire et fiches académiques.',
     noscriptHighlights: [
