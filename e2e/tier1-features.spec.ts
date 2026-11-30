@@ -355,12 +355,20 @@ test.describe('Tier 1 — Group 3: Lab 3D Priority & Compact/Collapsed Menus (F5
 
       const toolbar = page.locator('[role="toolbar"][aria-label="Outils du laboratoire 3D"]');
       await expect(toolbar).toBeVisible();
+      await expect(toolbar.getByRole('button', { name: 'Vider le plateau' })).toBeVisible();
+      await expect(toolbar.getByRole('button', { name: 'Gomme' })).toHaveCount(0);
+
       const overflowToggle = toolbar.locator('button[aria-expanded]').first();
       await expect(overflowToggle, `LabToolbar overflow toggle on ${id}`).toBeVisible();
       await expect(overflowToggle).toHaveAttribute('aria-expanded', 'false');
 
       await overflowToggle.click();
       await expect(overflowToggle).toHaveAttribute('aria-expanded', 'true');
+      const overflowPanel = page.getByRole('dialog');
+      await expect(overflowPanel.getByRole('button', { name: 'Gomme' })).toBeVisible();
+      await expect(overflowPanel.getByRole('button', { name: 'Vider le plateau' })).toHaveCount(
+        0
+      );
 
       errors.assertClean();
       await context.close();
