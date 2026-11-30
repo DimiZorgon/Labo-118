@@ -44,6 +44,8 @@ export function App() {
   const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
   const claimedMissions = useGameStore((s) => s.claimedMissions);
   const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const completedQuizDates = useGameStore((s) => s.completedQuizDates);
+  const quizCompletionsCount = useGameStore((s) => s.quizCompletionsCount);
   const difficultyMode = useGameStore((s) => s.difficultyMode);
   const toasts = useGameStore((s) => s.toasts);
   const dismissToast = useGameStore((s) => s.dismissToast);
@@ -119,6 +121,7 @@ export function App() {
       discoveredMolecules: discSet,
       currentPeriod,
       dailyCompletionsCount: completedDailyDates.length,
+      quizCompletionsCount: Math.max(quizCompletionsCount, completedQuizDates.length),
     };
     return (
       MISSIONS.find(
@@ -128,7 +131,14 @@ export function App() {
           evaluateMissionProgress(m, snap, MOLECULES).isComplete
       ) ?? null
     );
-  }, [unlockedAtoms, discoveredMolecules, claimedMissions, completedDailyDates]);
+  }, [
+    unlockedAtoms,
+    discoveredMolecules,
+    claimedMissions,
+    completedDailyDates,
+    quizCompletionsCount,
+    completedQuizDates,
+  ]);
 
   const linkSourceSymbol = useMemo(
     () => nodes.find((n) => n.id === linkSourceNodeId)?.symbol ?? '',

@@ -186,6 +186,7 @@
     "filterRings": "Cycles",
     "allAtoms": "Tous les atomes",
     "containsAtom": "Contient {symbol} ({name})",
+    "atomStats": "{symbol} ({name}) : {created} molécule(s) créée(s) · {missing} manquante(s) réalisable(s) avec vos atomes découverts",
     "isomerFamiliesHeading": "Familles d'isomères de constitution ({count})",
     "isomerFamilyLabel": "Famille d'isomères",
     "foundRatio": "{found} / {total} découvert(s)",
@@ -230,11 +231,16 @@
     "edition": "Quiz 3D du {date}",
     "instruction": "Identifiez la molécule affichée en 3D.",
     "previewLabel": "Structure moléculaire secrète en 3D",
+    "previewAria": "Aperçu 3D de la molécule mystère",
     "answerLabel": "Saisissez son nom ou sa formule",
     "answerPlaceholder": "Nom ou formule",
     "incorrect": "Ce n'est pas la bonne réponse. Essayez encore.",
     "correct": "Bonne réponse !",
-    "submit": "Valider"
+    "submit": "Valider",
+    "next": "Molécule suivante",
+    "skip": "Autre molécule",
+    "solvedCount": "{count} réussie(s)",
+    "alreadySolvedNote": "Molécule déjà identifiée précédemment (+0 Nₐ)"
   },
   "settings": {
     "title": "Paramètres",

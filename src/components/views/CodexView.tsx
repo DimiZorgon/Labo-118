@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlaskConical, Lock, Search } from 'lucide-react';
 import { ATOM_BY_Z } from '../../data/atoms';
 import { MOLECULES } from '../../data/molecules';
+import { computeCurrentPeriod, isMoleculeCraftable } from '../../engine/progression';
 import { getAtomName, getMoleculeDescription, getMoleculeName, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { MoleculeDefinition } from '../../types/chemistry';
@@ -13,7 +14,38 @@ import { NeoButton } from '../ui/NeoButton';
 
 type CodexFilter = 'all' | 'ions' | 'isomers' | 'rings';
 
-export function CodexView() {
+export interface CodexViewProps {
+  initialAtomFilterZ?: number;
+  initialShowDiscovered?: boolean;
+}
+
+export function computeCodexAtomStats(
+  atomFilterZ: number,
+  discoveredSet: Set<string>,
+  unlockedSet: Set<number>,
+  currentPeriod: number,
+  catalog: MoleculeDefinition[] = MOLECULES
+) {
+  if (atomFilterZ <= 0) return null;
+  const atom = ATOM_BY_Z.get(atomFilterZ);
+  if (!atom) return null;
+  let createdCount = 0;
+  let missingCraftableCount = 0;
+  for (const m of catalog) {
+    if ((m.atom_composition[atomFilterZ] ?? 0) <= 0) continue;
+    if (discoveredSet.has(m.id)) {
+      createdCount += 1;
+    } else if (isMoleculeCraftable(m, unlockedSet, currentPeriod)) {
+      missingCraftableCount += 1;
+    }
+  }
+  return { atom, createdCount, missingCraftableCount };
+}
+
+export function CodexView({
+  initialAtomFilterZ = 0,
+  initialShowDiscovered = false,
+}: CodexViewProps = {}) {
   const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
   const unlockedAtoms = useGameStore((s) => s.unlockedAtoms);
   const loadMoleculeInLab = useGameStore((s) => s.loadMoleculeInLab);
@@ -21,11 +53,30 @@ export function CodexView() {
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<CodexFilter>('all');
-  const [showDiscovered, setShowDiscovered] = useState(false);
-  const [atomFilterZ, setAtomFilterZ] = useState<number>(0);
+  const [showDiscovered, setShowDiscovered] = useState(initialShowDiscovered);
+  const [atomFilterZ, setAtomFilterZ] = useState<number>(initialAtomFilterZ);
   const [selectedMol, setSelectedMol] = useState<MoleculeDefinition | null>(null);
 
   const discoveredSet = useMemo(() => new Set(Object.keys(discoveredMolecules)), [discoveredMolecules]);
+  const unlockedSet = useMemo(() => new Set(unlockedAtoms), [unlockedAtoms]);
+  const currentPeriod = useMemo(() => computeCurrentPeriod(unlockedSet), [unlockedSet]);
+
+  const selectedAtomStats = useMemo(
+    () => computeCodexAtomStats(atomFilterZ, discoveredSet, unlockedSet, currentPeriod),
+    [atomFilterZ, discoveredSet, unlockedSet, currentPeriod]
+  );
+
+  const familyTotalMap = useMemo(() => {
+    const map = new Map<string, { total: number; found: number }>();
+    for (const m of MOLECULES) {
+      if (!m.isomer_group_key) continue;
+      const entry = map.get(m.isomer_group_key) ?? { total: 0, found: 0 };
+      entry.total += 1;
+      if (discoveredSet.has(m.id)) entry.found += 1;
+      map.set(m.isomer_group_key, entry);
+    }
+    return map;
+  }, [discoveredSet]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -217,6 +268,28 @@ export function CodexView() {
         </div>
       </div>
 
+      {/* Statistiques pour l'atome sélectionné */}
+      {selectedAtomStats && (
+        <div
+          role="status"
+          data-testid="codex-atom-stats"
+          className="neo-card-sm flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-zinc-900 sm:text-sm"
+        >
+          <span>
+            {t(
+              'codex.atomStats',
+              {
+                symbol: selectedAtomStats.atom.symbol,
+                name: getAtomName(selectedAtomStats.atom, locale),
+                created: selectedAtomStats.createdCount,
+                missing: selectedAtomStats.missingCraftableCount,
+              },
+              locale
+            )}
+          </span>
+        </div>
+      )}
+
       {/* Familles d'isomères regroupées en accordéons natifs <details>/<summary> */}
       {isomerGroups.length > 0 && (
         <section aria-labelledby="codex-isomers-heading" className="space-y-3">
@@ -225,7 +298,10 @@ export function CodexView() {
           </h2>
           <div className="space-y-3">
             {isomerGroups.map(([formulaKey, items]) => {
-              const foundCount = items.filter((m) => discoveredSet.has(m.id)).length;
+              const familyStats = familyTotalMap.get(formulaKey);
+              const foundCount =
+                familyStats?.found ?? items.filter((m) => discoveredSet.has(m.id)).length;
+              const totalCount = familyStats?.total ?? items.length;
               return (
                 <details
                   key={formulaKey}
@@ -243,7 +319,7 @@ export function CodexView() {
                         />
                       </span>
                       <span className="shrink-0 rounded-md border border-zinc-900 bg-white px-2 py-0.5 font-mono text-xs">
-                        {t('codex.foundRatio', { found: foundCount, total: items.length }, locale)}
+                        {t('codex.foundRatio', { found: foundCount, total: totalCount }, locale)}
                       </span>
                     </span>
                   </summary>

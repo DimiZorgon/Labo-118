@@ -20,6 +20,8 @@ export function MissionsView() {
   const claimedMissions = useGameStore((s) => s.claimedMissions);
   const unlockedAchievements = useGameStore((s) => s.unlockedAchievements);
   const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const completedQuizDates = useGameStore((s) => s.completedQuizDates);
+  const quizCompletionsCount = useGameStore((s) => s.quizCompletionsCount);
   const locale = useGameStore((s) => s.locale);
   const claimMission = useGameStore((s) => s.claimMission);
 
@@ -35,8 +37,16 @@ export function MissionsView() {
       discoveredMolecules: discoveredSet,
       currentPeriod,
       dailyCompletionsCount: completedDailyDates.length,
+      quizCompletionsCount: Math.max(quizCompletionsCount, completedQuizDates.length),
     }),
-    [unlockedSet, discoveredSet, currentPeriod, completedDailyDates]
+    [
+      unlockedSet,
+      discoveredSet,
+      currentPeriod,
+      completedDailyDates,
+      quizCompletionsCount,
+      completedQuizDates,
+    ]
   );
 
   const evaluatedMissions = useMemo(() => {

@@ -186,6 +186,7 @@
     "filterRings": "Rings",
     "allAtoms": "All atoms",
     "containsAtom": "Contains {symbol} ({name})",
+    "atomStats": "{symbol} ({name}): {created} molecule(s) created · {missing} missing craftable with your unlocked atoms",
     "isomerFamiliesHeading": "Constitutional isomer families ({count})",
     "isomerFamilyLabel": "Isomer family",
     "foundRatio": "{found} / {total} found",
@@ -230,11 +231,16 @@
     "edition": "3D Quiz for {date}",
     "instruction": "Identify the molecule shown in 3D.",
     "previewLabel": "Secret 3D molecular structure",
+    "previewAria": "3D preview of the mystery molecule",
     "answerLabel": "Enter its name or formula",
     "answerPlaceholder": "Name or formula",
     "incorrect": "That is not the correct answer. Try again.",
     "correct": "Correct!",
-    "submit": "Submit"
+    "submit": "Submit",
+    "next": "Next molecule",
+    "skip": "Skip",
+    "solvedCount": "{count} solved",
+    "alreadySolvedNote": "Molecule already solved previously (+0 Nₐ)"
   },
   "settings": {
     "title": "Settings",

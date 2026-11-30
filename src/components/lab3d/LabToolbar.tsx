@@ -222,6 +222,7 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
   if (isCompactLab) {
     const showTabletModeLabels = width >= 700 && !isShortLandscape;
     const isNarrowPhone = width < 360;
+    const isMobileSwap = width < 640;
 
     return (
       <div
@@ -264,21 +265,37 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
                 <span className="font-mono font-bold">+H</span>
               </button>
 
-              <button
-                type="button"
-                aria-disabled={!hasNodes && charge === 0}
-                aria-label={t('lab.tools.trash', undefined, locale)}
-                title={t('lab.tools.trash', undefined, locale)}
-                onClick={() => {
-                  if (!hasNodes && charge === 0) return;
-                  clearWorkbench();
-                  setLiveStatus('Plateau 3D vidé.');
-                  setMoreOpen(false);
-                }}
-                className="neo-btn bg-rose-100 px-2.5 py-1.5 text-xs"
-              >
-                <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
+              {isMobileSwap ? (
+                <button
+                  type="button"
+                  aria-pressed={activeTool === 'erase'}
+                  aria-label={t('lab.tools.erase', undefined, locale)}
+                  title={t('lab.tools.erase', undefined, locale)}
+                  onClick={() => {
+                    setActiveTool('erase');
+                    setMoreOpen(false);
+                  }}
+                  className="neo-btn px-2.5 py-1.5 text-xs"
+                >
+                  <Eraser className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-disabled={!hasNodes && charge === 0}
+                  aria-label={t('lab.tools.trash', undefined, locale)}
+                  title={t('lab.tools.trash', undefined, locale)}
+                  onClick={() => {
+                    if (!hasNodes && charge === 0) return;
+                    clearWorkbench();
+                    setLiveStatus('Plateau 3D vidé.');
+                    setMoreOpen(false);
+                  }}
+                  className="neo-btn bg-rose-100 px-2.5 py-1.5 text-xs"
+                >
+                  <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              )}
 
               <button
                 type="button"
@@ -382,17 +399,35 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
                 {showTabletModeLabels && <span>{t('lab.tools.link', undefined, locale)}</span>}
               </button>
 
-              <button
-                type="button"
-                aria-pressed={activeTool === 'erase'}
-                aria-label={t('lab.tools.erase', undefined, locale)}
-                title={t('lab.tools.erase', undefined, locale)}
-                onClick={() => setActiveTool('erase')}
-                className={`neo-btn shrink-0 text-xs ${isNarrowPhone ? 'px-1.5 py-1' : 'px-2 py-1'}`}
-              >
-                <Eraser className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {showTabletModeLabels && <span>{t('lab.tools.erase', undefined, locale)}</span>}
-              </button>
+              {isMobileSwap ? (
+                <button
+                  type="button"
+                  aria-disabled={!hasNodes && charge === 0}
+                  aria-label={t('lab.tools.trash', undefined, locale)}
+                  title={t('lab.tools.trash', undefined, locale)}
+                  onClick={() => {
+                    if (!hasNodes && charge === 0) return;
+                    clearWorkbench();
+                    setLiveStatus('Plateau 3D vidé.');
+                  }}
+                  className={`neo-btn shrink-0 bg-rose-100 text-xs ${isNarrowPhone ? 'px-1.5 py-1' : 'px-2 py-1'}`}
+                >
+                  <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {showTabletModeLabels && <span>{t('lab.tools.trash', undefined, locale)}</span>}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-pressed={activeTool === 'erase'}
+                  aria-label={t('lab.tools.erase', undefined, locale)}
+                  title={t('lab.tools.erase', undefined, locale)}
+                  onClick={() => setActiveTool('erase')}
+                  className={`neo-btn shrink-0 text-xs ${isNarrowPhone ? 'px-1.5 py-1' : 'px-2 py-1'}`}
+                >
+                  <Eraser className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {showTabletModeLabels && <span>{t('lab.tools.erase', undefined, locale)}</span>}
+                </button>
+              )}
             </div>
 
             <button
@@ -499,12 +534,28 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
           <button
             type="button"
             aria-pressed={activeTool === 'erase'}
+            aria-label={t('lab.tools.erase', undefined, locale)}
             onClick={() => setActiveTool('erase')}
-            title={t('lab.tools.erase')}
-            className="neo-btn px-2.5 py-1.5 text-xs"
+            title={t('lab.tools.erase', undefined, locale)}
+            className="neo-btn hidden px-2.5 py-1.5 text-xs sm:inline-flex"
           >
             <Eraser className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('lab.tools.erase')}</span>
+            <span className="hidden sm:inline">{t('lab.tools.erase', undefined, locale)}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-disabled={!hasNodes && charge === 0}
+            aria-label={t('lab.tools.trash', undefined, locale)}
+            title={t('lab.tools.trash', undefined, locale)}
+            onClick={() => {
+              if (!hasNodes && charge === 0) return;
+              clearWorkbench();
+              setLiveStatus('Plateau 3D vidé.');
+            }}
+            className="neo-btn inline-flex bg-rose-100 px-2 py-1.5 text-xs sm:hidden"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -546,16 +597,27 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
           <button
             type="button"
             aria-disabled={!hasNodes && charge === 0}
-            aria-label={t('lab.tools.trash')}
-            title={t('lab.tools.trash')}
+            aria-label={t('lab.tools.trash', undefined, locale)}
+            title={t('lab.tools.trash', undefined, locale)}
             onClick={() => {
               if (!hasNodes && charge === 0) return;
               clearWorkbench();
               setLiveStatus('Plateau 3D vidé.');
             }}
-            className="neo-btn bg-rose-100 px-2 py-1.5 text-xs"
+            className="neo-btn hidden bg-rose-100 px-2 py-1.5 text-xs sm:inline-flex"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={activeTool === 'erase'}
+            aria-label={t('lab.tools.erase', undefined, locale)}
+            title={t('lab.tools.erase', undefined, locale)}
+            onClick={() => setActiveTool('erase')}
+            className="neo-btn inline-flex px-2.5 py-1.5 text-xs sm:hidden"
+          >
+            <Eraser className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button

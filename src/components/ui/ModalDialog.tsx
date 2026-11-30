@@ -40,9 +40,17 @@ export function ModalDialog({
     if (!dialog) return;
 
     if (open && !dialog.open) {
-      dialog.showModal();
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
     } else if (!open && dialog.open) {
-      dialog.close();
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
     }
   }, [open]);
 
@@ -69,7 +77,12 @@ export function ModalDialog({
     };
     const onPointerUp = (e: PointerEvent) => {
       if (pressedOutside && isOutside(e)) {
-        dialog.close();
+        if (typeof dialog.close === 'function') {
+          dialog.close();
+        } else {
+          dialog.removeAttribute('open');
+          onClose();
+        }
       }
       pressedOutside = false;
     };
@@ -103,6 +116,7 @@ export function ModalDialog({
   return (
     <dialog
       ref={dialogRef}
+      data-open={open ? 'true' : 'false'}
       aria-labelledby={titleId}
       onClose={handleClose}
       onCancel={handleCancel}
@@ -136,7 +150,16 @@ export function ModalDialog({
         {dismissible && (
           <button
             type="button"
-            onClick={() => dialogRef.current?.close()}
+            onClick={() => {
+              const dialog = dialogRef.current;
+              if (!dialog) return;
+              if (typeof dialog.close === 'function') {
+                dialog.close();
+              } else {
+                dialog.removeAttribute('open');
+                handleClose();
+              }
+            }}
             aria-label={t('app.closeModal', undefined, locale)}
             className="neo-btn touch-target h-11 w-11 shrink-0 bg-white p-0 text-zinc-900 sm:h-9 sm:w-9"
           >

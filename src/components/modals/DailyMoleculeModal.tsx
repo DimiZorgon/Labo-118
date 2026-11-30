@@ -3,9 +3,9 @@ import { MOLECULES } from '../../data/molecules';
 import {
   computeCurrentPeriod,
   computeDailyStreak,
+  DAILY_MOLECULE_BONUS_NA,
   getDailyMoleculeForDate,
   getTodayIsoDate,
-  DAILY_MOLECULE_REWARD_NA,
 } from '../../engine/progression';
 import { getMoleculeName, t } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
@@ -46,7 +46,7 @@ export function DailyMoleculeModal({ open, onClose }: { open: boolean; onClose: 
               {t('daily.streak', { count: dailyStreak }, locale)}
             </span>
             <span className="shrink-0 rounded-md border border-zinc-900 bg-emerald-300 px-2 py-0.5 font-mono">
-              +{DAILY_MOLECULE_REWARD_NA} Nₐ
+              +{DAILY_MOLECULE_BONUS_NA} Nₐ
             </span>
           </div>
 

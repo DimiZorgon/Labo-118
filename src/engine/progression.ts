@@ -277,6 +277,24 @@ function getDateSeededIndex(dateIso: string, poolLength: number): number {
   return (hash >>> 0) % poolLength;
 }
 
+export function getQuiz3DPool(
+  catalog: MoleculeDefinition[] = MOLECULES,
+  unlockedAtoms?: number[],
+  currentPeriod?: number
+): MoleculeDefinition[] {
+  const basePool = catalog.filter(
+    (m) => m.slug !== 'h2' && !m.is_ion && !m.is_solution && m.atom_count <= 24
+  );
+  const safeBase = basePool.length > 0 ? basePool : catalog.filter((m) => m.slug !== 'h2');
+  if (!unlockedAtoms || unlockedAtoms.length === 0) {
+    return safeBase;
+  }
+  const unlockedSet = new Set(unlockedAtoms);
+  const effectivePeriod = currentPeriod ?? computeCurrentPeriod(unlockedSet);
+  const craftable = safeBase.filter((m) => isMoleculeCraftable(m, unlockedSet, effectivePeriod));
+  return craftable.length > 0 ? craftable : safeBase;
+}
+
 export function getQuizMoleculeForDate(
   dateIso: string,
   unlockedAtoms: Set<number> = new Set([1]),
@@ -297,7 +315,7 @@ export function getQuizMoleculeForDate(
   return pool[getDateSeededIndex(dateIso, pool.length)];
 }
 
-function normalizeQuizAnswer(value: string): string {
+export function normalizeQuizAnswer(value: string): string {
   const subscripts: Record<string, string> = {
     '₀': '0',
     '₁': '1',
@@ -327,15 +345,26 @@ function normalizeQuizAnswer(value: string): string {
     .replace(/[−⁻]/g, '-')
     .replace(/[⁺]/g, '+')
     .toLowerCase()
+    .replace(/([a-z0-9])-(?=[a-z0-9])/g, '$1')
     .replace(/[^a-z0-9+-]/g, '');
 }
 
+export function isQuiz3DAnswerMatch(molecule: MoleculeDefinition, userInput: string): boolean {
+  const normalized = normalizeQuizAnswer(userInput);
+  if (normalized.length < 2 || !/[a-z0-9]/.test(normalized)) return false;
+
+  const candidates = [
+    molecule.name_fr,
+    molecule.name_en,
+    molecule.academic_info_json?.iupac_name,
+    molecule.formula,
+  ].filter((c): c is string => Boolean(c));
+
+  return candidates.some((candidate) => normalizeQuizAnswer(candidate) === normalized);
+}
+
 export function isQuizAnswerCorrect(answer: string, molecule: MoleculeDefinition): boolean {
-  const normalized = normalizeQuizAnswer(answer);
-  if (!normalized) return false;
-  return [molecule.name_fr, molecule.name_en, molecule.formula, molecule.slug].some(
-    (candidate) => normalizeQuizAnswer(candidate) === normalized
-  );
+  return isQuiz3DAnswerMatch(molecule, answer);
 }
 
 export function getTodayIsoDate(): string {
@@ -406,11 +435,15 @@ export function pickHintTargetMolecule(
 
 
 export const ATOM_DISCOVERY_REWARD_NA = 1;
+export const ATOM_DISCOVERY_NA = ATOM_DISCOVERY_REWARD_NA;
 export const PERIOD_GATE_REWARD_NA = 20;
+export const PALIER_GATE_NA = PERIOD_GATE_REWARD_NA;
 export const MISSION_REWARD_TIERS = [1, 3, 5, 10] as const;
 export type MissionRewardTier = (typeof MISSION_REWARD_TIERS)[number];
 export const DAILY_MOLECULE_REWARD_NA = 10;
+export const DAILY_MOLECULE_BONUS_NA = DAILY_MOLECULE_REWARD_NA;
 export const QUIZ_3D_REWARD_NA = 5;
+export const INITIAL_NA_BALANCE = 15;
 
 export const HINT_COSTS: Record<1 | 2 | 3, number> = {
   1: 10,
@@ -758,6 +791,7 @@ export function simulateFullProgression(
   }> = [];
   let currentPeriod = 1;
   let dailyCompletionsCount = 0;
+  let quizCompletionsCount = 0;
 
   let changed = true;
   let safetyRounds = 0;
@@ -774,7 +808,11 @@ export function simulateFullProgression(
       }
     }
 
-    // 2. Once Period 3 is reached (Ne badge unlocked), daily challenges are accessible
+    // 2. Once Period 2+ is reached, Quiz 3D & Daily challenges are accessible
+    if (currentPeriod >= 2 && quizCompletionsCount < 10) {
+      quizCompletionsCount = 10;
+      changed = true;
+    }
     if (currentPeriod >= 3 && dailyCompletionsCount < 7) {
       dailyCompletionsCount = 7;
       changed = true;
@@ -786,7 +824,13 @@ export function simulateFullProgression(
       if (m.required_period > currentPeriod) continue;
       const evalRes = evaluateMissionProgress(
         m,
-        { unlockedAtoms, discoveredMolecules, currentPeriod, dailyCompletionsCount },
+        {
+          unlockedAtoms,
+          discoveredMolecules,
+          currentPeriod,
+          dailyCompletionsCount,
+          quizCompletionsCount,
+        },
         catalog
       );
       if (evalRes.isComplete) {

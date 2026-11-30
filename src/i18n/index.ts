@@ -130,6 +130,9 @@ export function getMissionText(
     case 'daily_streak':
       description = `Complete ${target} Daily Molecule challenge${target > 1 ? 's' : ''} to unlock ${rewardLabel}.`;
       break;
+    case 'quiz_3d':
+      description = `Complete ${target} "What's its name?" 3D Quiz challenge${target > 1 ? 's' : ''} to unlock ${rewardLabel}.`;
+      break;
     case 'period_elements_count':
       description =
         p.period && p.period > 0

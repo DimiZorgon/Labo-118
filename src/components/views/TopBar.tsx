@@ -42,6 +42,8 @@ export function TopBar({ onOpenSettings, onOpenDaily, onOpenQuiz }: TopBarProps)
   const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
   const claimedMissions = useGameStore((s) => s.claimedMissions);
   const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const completedQuizDates = useGameStore((s) => s.completedQuizDates);
+  const quizCompletionsCount = useGameStore((s) => s.quizCompletionsCount);
   const naBalance = useGameStore((s) => s.naBalance);
   const lastPassiveClaimAt = useGameStore((s) => s.lastPassiveClaimAt);
   const claimPassiveNa = useGameStore((s) => s.claimPassiveNa);
@@ -102,6 +104,7 @@ export function TopBar({ onOpenSettings, onOpenDaily, onOpenQuiz }: TopBarProps)
           discoveredMolecules: discSet,
           currentPeriod,
           dailyCompletionsCount: completedDailyDates.length,
+          quizCompletionsCount: Math.max(quizCompletionsCount, completedQuizDates.length),
         },
         MOLECULES
       );
@@ -114,6 +117,8 @@ export function TopBar({ onOpenSettings, onOpenDaily, onOpenQuiz }: TopBarProps)
     claimedMissions,
     currentPeriod,
     completedDailyDates,
+    quizCompletionsCount,
+    completedQuizDates,
   ]);
 
   const discoveredCount = Object.keys(discoveredMolecules).length;

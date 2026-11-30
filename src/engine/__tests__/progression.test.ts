@@ -7,20 +7,27 @@ import enLocale from '../../i18n/en.json';
 import frLocale from '../../i18n/fr.json';
 import { getAchievementText, getMissionText } from '../../i18n';
 import {
+  ATOM_DISCOVERY_NA,
   ATOM_DISCOVERY_REWARD_NA,
   buildHintTiers,
   calculatePassiveNaAvailable,
   computeDailyStreak,
+  DAILY_MOLECULE_BONUS_NA,
   DAILY_MOLECULE_REWARD_NA,
   evaluateMissionProgress,
   evaluateAchievement,
   evaluateAchievementProgress,
   getDailyMoleculeForDate,
+  getQuiz3DPool,
   getQuizMoleculeForDate,
   HINT_COSTS,
+  INITIAL_NA_BALANCE,
   isMoleculeCraftable,
+  isQuiz3DAnswerMatch,
   isQuizAnswerCorrect,
   MISSION_REWARD_TIERS,
+  normalizeQuizAnswer,
+  PALIER_GATE_NA,
   PERIOD_GATE_REWARD_NA,
   QUIZ_3D_REWARD_NA,
   PASSIVE_NA_CAP,
@@ -32,19 +39,28 @@ import {
 describe('Nₐ Economy', () => {
   it('keeps discovery, mission, gate, daily, quiz, hint, and passive rewards calibrated', () => {
     expect(ATOM_DISCOVERY_REWARD_NA).toBe(1);
+    expect(ATOM_DISCOVERY_NA).toBe(1);
     expect(MISSION_REWARD_TIERS).toEqual([1, 3, 5, 10]);
     expect(PERIOD_GATE_REWARD_NA).toBe(20);
+    expect(PALIER_GATE_NA).toBe(20);
     expect(DAILY_MOLECULE_REWARD_NA).toBe(10);
+    expect(DAILY_MOLECULE_BONUS_NA).toBe(10);
     expect(QUIZ_3D_REWARD_NA).toBe(5);
+    expect(INITIAL_NA_BALANCE).toBe(15);
     expect(HINT_COSTS).toEqual({ 1: 10, 2: 20, 3: 35 });
     expect(PASSIVE_NA_INTERVAL_MS).toBe(6 * 60 * 1000);
 
     for (const mission of MISSIONS) {
       if (mission.is_period_gate) {
-        expect(mission.reward_na).toBe(PERIOD_GATE_REWARD_NA);
+        expect(mission.reward_na).toBe(PALIER_GATE_NA);
       } else {
         expect(MISSION_REWARD_TIERS).toContain(mission.reward_na);
       }
+    }
+
+    for (const ach of ACHIEVEMENTS) {
+      expect(ach.reward_na, `Uncalibrated achievement ${ach.id}`).toBeGreaterThanOrEqual(2);
+      expect(ach.reward_na, `Uncalibrated achievement ${ach.id}`).toBeLessThanOrEqual(25);
     }
   });
 });
@@ -104,7 +120,28 @@ describe('Progression Engine — 118/118 Anti-Softlock Proof', () => {
       discoveredMolecules: result.discoveredMolecules,
       currentPeriod: result.currentPeriod,
       dailyCompletionsCount: 7,
+      quizCompletionsCount: 10,
     };
+
+    const maxTotalTarget = Math.max(
+      ...MISSIONS.filter((m) => m.mission_type === 'total_molecules').map(
+        (m) => m.params_json.targetCount ?? 0
+      )
+    );
+    expect(maxTotalTarget).toBeGreaterThanOrEqual(Math.floor(MOLECULES.length * 0.88));
+
+    const quizMissions = MISSIONS.filter((m) => m.mission_type === 'quiz_3d');
+    expect(quizMissions.length).toBeGreaterThanOrEqual(3);
+    expect(
+      evaluateMissionProgress(
+        quizMissions[0],
+        { ...fullSnapshot, quizCompletionsCount: 0 },
+        MOLECULES
+      ).isComplete
+    ).toBe(false);
+    expect(
+      evaluateMissionProgress(quizMissions[0], fullSnapshot, MOLECULES).isComplete
+    ).toBe(true);
 
     for (const ach of ACHIEVEMENTS) {
       expect(achIds.has(ach.id), `Duplicate achievement id: ${ach.id}`).toBe(false);
@@ -237,6 +274,38 @@ describe('Progression Engine — Daily Molecule, Hints & Passive Nₐ', () => {
     expect(() => getQuizMoleculeForDate('2026-05-01', new Set())).toThrow(
       'Quiz 3D requires at least one non-ionic molecule with 24 atoms or fewer.'
     );
+  });
+
+  it('normalizes Quiz 3D answers (accents, subscripts, IUPAC, ions) and builds craftable pools', () => {
+    expect(normalizeQuizAnswer('Éthanol')).toBe('ethanol');
+    expect(normalizeQuizAnswer('H₂O')).toBe('h2o');
+    expect(normalizeQuizAnswer('NH₄⁺')).toBe('nh4+');
+    expect(normalizeQuizAnswer('Propan-1-ol')).toBe('propan1ol');
+
+    const h2o = MOLECULE_BY_ID.get('h2o')!;
+    const nh4 = MOLECULE_BY_ID.get('nh4-plus')!;
+    const acetone = MOLECULE_BY_ID.get('acetone')!;
+    expect(isQuiz3DAnswerMatch(h2o, 'eau')).toBe(true);
+    expect(isQuiz3DAnswerMatch(h2o, 'Water')).toBe(true);
+    expect(isQuiz3DAnswerMatch(h2o, 'H₂O')).toBe(true);
+    expect(isQuiz3DAnswerMatch(nh4, 'NH4+')).toBe(true);
+    if (acetone.academic_info_json.iupac_name) {
+      expect(isQuiz3DAnswerMatch(acetone, acetone.academic_info_json.iupac_name)).toBe(true);
+    }
+    expect(isQuiz3DAnswerMatch(h2o, '')).toBe(false);
+    expect(isQuiz3DAnswerMatch(h2o, '   ')).toBe(false);
+    expect(isQuiz3DAnswerMatch(h2o, 'h')).toBe(false);
+    expect(isQuiz3DAnswerMatch(h2o, '---')).toBe(false);
+
+    const poolP2 = getQuiz3DPool(MOLECULES, [1, 6, 8], 2);
+    expect(poolP2.length).toBeGreaterThan(0);
+    expect(poolP2.some((m) => m.slug === 'h2')).toBe(false);
+    expect(poolP2.every((m) => isMoleculeCraftable(m, new Set([1, 6, 8]), 2))).toBe(true);
+
+    // Falls back cleanly to non-h2 catalog when only H is unlocked
+    const fallbackPool = getQuiz3DPool(MOLECULES, [1], 1);
+    expect(fallbackPool.length).toBeGreaterThan(10);
+    expect(fallbackPool.some((m) => m.slug === 'h2')).toBe(false);
   });
 
   it('selects deterministic daily molecules per ISO date and varies across dates', () => {

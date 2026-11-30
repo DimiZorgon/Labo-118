@@ -15,16 +15,26 @@ interface MoleculeMiniPreviewProps {
   molecule: MoleculeDefinition;
   heightClass?: string;
   accessibleLabel?: string;
+  ariaLabel?: string;
+  hideLabel?: boolean;
 }
 
 export function MoleculeMiniPreview({
   molecule,
   heightClass,
   accessibleLabel,
+  ariaLabel,
+  hideLabel = false,
 }: MoleculeMiniPreviewProps) {
   const locale = useGameStore((s) => s.locale);
   const { isShortLandscape } = useViewport();
   const resolvedHeightClass = isShortLandscape ? 'h-28' : (heightClass ?? 'h-36 sm:h-52');
+  const resolvedAriaLabel =
+    ariaLabel ??
+    accessibleLabel ??
+    (hideLabel
+      ? t('quiz.previewAria', undefined, locale)
+      : `3D: ${getMoleculeName(molecule, locale)}`);
   const { nodes, edges, cameraDist } = useMemo(() => {
     const parsed = parseRawMoleculeGraph(molecule.graph_json, molecule.charge);
     const initial: GraphNode[] = parsed.nodes.map((n) => ({
@@ -50,7 +60,7 @@ export function MoleculeMiniPreview({
   return (
     <div
       className={`relative w-full overflow-hidden rounded-xl border-2 border-zinc-900 notebook-paper ${resolvedHeightClass}`}
-      aria-label={accessibleLabel ?? `3D: ${getMoleculeName(molecule, locale)}`}
+      aria-label={resolvedAriaLabel}
     >
       <WebGLErrorBoundary compact>
         <Canvas camera={{ position: [0, 1.1, cameraDist], fov: 42 }} dpr={[1, 2]} gl={{ alpha: true, antialias: true }}>

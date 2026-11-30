@@ -28,9 +28,11 @@ export function Toolbar({
     if ('focusGroup' in HTMLElement.prototype) return;
 
     const getItems = () =>
-      Array.from(bar.querySelectorAll<HTMLButtonElement>('button:not([hidden])')).filter(
-        (button) => getComputedStyle(button).display !== 'none'
-      );
+      Array.from(bar.querySelectorAll<HTMLButtonElement>('button:not([hidden])')).filter((button) => {
+        if (button.closest('[hidden]')) return false;
+        const style = getComputedStyle(button);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
 
     const initTabStops = () => {
       const items = getItems();

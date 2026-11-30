@@ -21,6 +21,8 @@ export function PeriodicTableView() {
   const discoveredMolecules = useGameStore((s) => s.discoveredMolecules);
   const claimedMissions = useGameStore((s) => s.claimedMissions);
   const completedDailyDates = useGameStore((s) => s.completedDailyDates);
+  const completedQuizDates = useGameStore((s) => s.completedQuizDates);
+  const quizCompletionsCount = useGameStore((s) => s.quizCompletionsCount);
   const locale = useGameStore((s) => s.locale);
   const claimMission = useGameStore((s) => s.claimMission);
   const loadMoleculeInLab = useGameStore((s) => s.loadMoleculeInLab);
@@ -96,10 +98,19 @@ export function PeriodicTableView() {
         discoveredMolecules: discoveredSet,
         currentPeriod,
         dailyCompletionsCount: completedDailyDates.length,
+        quizCompletionsCount: Math.max(quizCompletionsCount, completedQuizDates.length),
       },
       MOLECULES
     );
-  }, [selectedMission, unlockedSet, discoveredSet, currentPeriod, completedDailyDates]);
+  }, [
+    selectedMission,
+    unlockedSet,
+    discoveredSet,
+    currentPeriod,
+    completedDailyDates,
+    quizCompletionsCount,
+    completedQuizDates,
+  ]);
 
   const renderCell = (atom: AtomElement, style?: React.CSSProperties) => {
     const isUnlocked = unlockedSet.has(atom.atomic_number);
