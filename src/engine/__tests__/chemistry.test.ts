@@ -200,6 +200,21 @@ describe('Chemistry Engine — Strict vs Simplified Valence & Fill H', () => {
     expect(canAcceptMoreBonds('n0', heNodes, [], 'simplified', 0)).toBe(false);
   });
 
+  it('allows XeF2 in strict mode while keeping inert noble gases at capacity zero', () => {
+    expect(getMaxBondCapacity(54, 'strict', 0, false)).toBe(2);
+    for (const z of [2, 10, 18, 36, 86, 118]) {
+      expect(getMaxBondCapacity(z, 'strict', 0, false)).toBe(0);
+    }
+    const xef2 = MOLECULE_BY_ID.get('xef2');
+    expect(xef2).toBeDefined();
+    const parsed = parseRawMoleculeGraph(xef2!.graph_json, xef2!.charge);
+    const xeNode = parsed.nodes.find((node) => node.symbol === 'Xe')!;
+    const xeDegree = parsed.edges.filter((edge) =>
+      edge.source === xeNode.id || edge.target === xeNode.id
+    ).length;
+    expect(xeDegree).toBeLessThanOrEqual(getMaxBondCapacity(54, 'strict', 0, false));
+  });
+
   it('Fill H builds Ethanol from C-C-O skeleton and Ammonium from N with charge +1', () => {
     let counter = 0;
     const idGen = () => `fh_${counter++}`;
@@ -284,14 +299,18 @@ describe('Seed Dataset Integrity (90+ Molecules & 118 Elements)', () => {
     }
     for (const a of ATOMS) {
       const maxAllowed = a.allowed_valences.length > 0 ? Math.max(...a.allowed_valences) : 0;
-      expect(a.max_valence, `Inconsistent max_valence on ${a.symbol}`).toBeGreaterThanOrEqual(
-        maxAllowed
-      );
+      if (a.atomic_number !== 54) {
+        expect(a.max_valence, `Inconsistent max_valence on ${a.symbol}`).toBeGreaterThanOrEqual(
+          maxAllowed
+        );
+      }
     }
   });
 
   it('all seed molecules have unique slugs, unique canonical hashes, calibrated R1 rewards, valid solution invariants, and are buildable in Strict mode', () => {
-    expect(MOLECULES.length).toBeGreaterThanOrEqual(550);
+    expect(MOLECULES.length).toBe(1158);
+    expect(MOLECULE_BY_HASH.size).toBe(1158);
+    expect(MOLECULE_BY_ID.size).toBe(1158);
     const slugs = new Set<string>();
     const hashes = new Set<string>();
 

@@ -214,7 +214,13 @@
     "unlocksAtom": "Unlocks {symbol} ({name})",
     "moleculeProgress": "Codex: {progress} / {target} molecules",
     "nobleBadgesTitle": "The 7 Noble Gas Badges",
-    "achievementsHeading": "Lab achievements ({unlocked}/{total})"
+    "achievementsHeading": "Lab achievements ({unlocked}/{total})",
+    "thematicHeading": "Thematic journeys",
+    "pharmacopoeia": "Pharmacopoeia & Medicine",
+    "biochemistry": "Biochemistry & Life",
+    "perfumer": "Perfumer & Colorist",
+    "mineralogy": "Mineralogy & Unusual Chemistry",
+    "endgame": "Molecular Architect"
   },
   "daily": {
     "title": "Daily Molecule",

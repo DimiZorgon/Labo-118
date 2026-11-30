@@ -57,6 +57,35 @@ export function evaluateMissionProgress(
       const has = snapshot.discoveredMolecules.has(slug) ? 1 : 0;
       return { progress: has, target: 1, isComplete: has >= 1 };
     }
+    case 'molecule_slugs': {
+      const slugs = p.moleculeSlugs ?? [];
+      const target = p.targetCount ?? slugs.length;
+      const progress = slugs.filter((slug) => snapshot.discoveredMolecules.has(slug)).length;
+      return { progress, target, isComplete: progress >= target };
+    }
+    case 'pharma_count': {
+      const target = p.targetCount ?? 1;
+      const progress = catalog.filter((molecule) =>
+        snapshot.discoveredMolecules.has(molecule.id) &&
+        Boolean(molecule.academic_info_json.pharma_note)
+      ).length;
+      return { progress, target, isComplete: progress >= target };
+    }
+    case 'solution_count': {
+      const target = p.targetCount ?? 1;
+      const progress = catalog.filter((molecule) =>
+        snapshot.discoveredMolecules.has(molecule.id) && molecule.is_solution
+      ).length;
+      return { progress, target, isComplete: progress >= target };
+    }
+    case 'atom_count_min': {
+      const target = p.targetCount ?? 1;
+      const minimum = p.minimumAtomCount ?? 50;
+      const progress = catalog.filter((molecule) =>
+        snapshot.discoveredMolecules.has(molecule.id) && molecule.atom_count >= minimum
+      ).length;
+      return { progress, target, isComplete: progress >= target };
+    }
     case 'total_molecules': {
       const target = p.targetCount ?? 1;
       const progress = snapshot.discoveredMolecules.size;
@@ -189,6 +218,27 @@ export function evaluateAchievementProgress(
     case 'total_molecules':
       progress = snapshot.discoveredMolecules.size;
       break;
+    case 'pharma_count':
+      progress = catalog.filter(
+        (molecule) =>
+          snapshot.discoveredMolecules.has(molecule.id) &&
+          Boolean(molecule.academic_info_json.pharma_note)
+      ).length;
+      break;
+    case 'solution_count':
+      progress = catalog.filter(
+        (molecule) =>
+          snapshot.discoveredMolecules.has(molecule.id) && molecule.is_solution
+      ).length;
+      break;
+    case 'atom_count_min': {
+      const minimum = condition.minimumAtomCount ?? 50;
+      progress = catalog.filter(
+        (molecule) =>
+          snapshot.discoveredMolecules.has(molecule.id) && molecule.atom_count >= minimum
+      ).length;
+      break;
+    }
     case 'elements_with_discovery': {
       const covered = new Set<number>();
       for (const molecule of catalog) {
@@ -260,7 +310,7 @@ export function getDailyMoleculeForDate(
       m.slug !== 'h2' &&
       !m.is_ion &&
       m.min_period_required <= 2 &&
-      m.atom_count <= 24
+      m.atom_count <= 45
   );
   const safePool = pool.length > 0 ? pool : catalog;
 

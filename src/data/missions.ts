@@ -4,7 +4,7 @@ import type { MissionDefinition, MissionParams, MissionType } from '../types/che
 import { PALIER_GATE_NA, type MissionRewardTier } from '../engine/progression';
 
 interface CompactMission {
-  z: number; // reward atomic_number (2..118)
+  z: number | null; // reward atomic_number (2..118) or null for thematic missions
   period: number; // required_period (1..7)
   isGate?: boolean;
   type: MissionType;
@@ -179,9 +179,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 3,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 75 },
+    params: { targetCount: 100 },
     title: 'Palier Période 3 : Aura de l’Argon',
-    desc: 'Découvrez 75 molécules au total pour obtenir le Badge Argon et ouvrir la Période 4.',
+    desc: 'Découvrez 100 molécules au total pour obtenir le Badge Argon et ouvrir la Période 4.',
     na: 20,
   },
 
@@ -346,9 +346,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 4,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 140 },
+    params: { targetCount: 250 },
     title: 'Palier Période 4 : Clarté du Krypton',
-    desc: 'Découvrez 140 molécules au total pour décrocher le Badge Krypton et ouvrir la Période 5.',
+    desc: 'Découvrez 250 molécules au total pour décrocher le Badge Krypton et ouvrir la Période 5.',
     na: 20,
   },
 
@@ -513,9 +513,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 5,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 210 },
+    params: { targetCount: 500 },
     title: 'Palier Période 5 : Phare au Xénon',
-    desc: 'Découvrez 210 molécules au total pour obtenir le Badge Xénon et déverrouiller la Période 6 (Lanthanides & Platine).',
+    desc: 'Découvrez 500 molécules au total pour obtenir le Badge Xénon et déverrouiller la Période 6 (Lanthanides & Platine).',
     na: 20,
   },
 
@@ -806,9 +806,9 @@ const COMPACT_MISSIONS: CompactMission[] = [
     period: 6,
     isGate: true,
     type: 'total_molecules',
-    params: { targetCount: 300 },
+    params: { targetCount: 750 },
     title: 'Palier Période 6 : Souffle du Radon',
-    desc: 'Découvrez 300 molécules au total pour gagner le Badge Radon et ouvrir la Période 7 (Actinides & Superlourds).',
+    desc: 'Découvrez 750 molécules au total pour gagner le Badge Radon et ouvrir la Période 7 (Actinides & Superlourds).',
     na: 20,
   },
 
@@ -1110,6 +1110,95 @@ const COMPACT_MISSIONS: CompactMission[] = [
   },
 ];
 
+// Missions thématiques secondaires : elles n'allongent pas les déblocages périodiques.
+const THEMATIC_MISSIONS: CompactMission[] = [
+  {
+    z: null, period: 3, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['paracetamol', 'aspirin', 'ibuprofen', 'naproxen', 'diclofenac'], targetCount: 5 },
+    title: 'Antidouleurs & AINS', desc: 'Synthétisez les 5 molécules du parcours antidouleur et anti-inflammatoire.',
+    na: 5,
+  },
+  {
+    z: null, period: 4, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['penicillin-g', 'amoxicillin', 'ceftriaxone', 'ciprofloxacin', 'azithromycin'], targetCount: 5 },
+    title: 'Arsenal antibiotique', desc: 'Découvrez les 5 antibiotiques majeurs du parcours hospitalier.',
+    na: 5,
+  },
+  {
+    z: null, period: 4, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['adrenaline', 'atropine', 'naloxone', 'salbutamol', 'morphine'], targetCount: 5 },
+    title: 'Trousse d’urgence hospitalière', desc: 'Synthétisez les 5 molécules-clés des urgences.',
+    na: 5,
+  },
+  {
+    z: null, period: 5, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['ascorbic-acid', 'retinol', 'thiamine', 'riboflavin', 'nicotinamide', 'vitamin-d3', 'alpha-tocopherol', 'phylloquinone'], targetCount: 8 },
+    title: 'Les Vitamines essentielles', desc: 'Découvrez les 8 vitamines essentielles du parcours Pharmacopée.',
+    na: 10,
+  },
+  {
+    z: null, period: 4, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['glycine', 'alanine', 'valine', 'leucine', 'isoleucine', 'proline', 'phenylalanine', 'tyrosine', 'tryptophan', 'serine', 'threonine', 'cysteine', 'methionine', 'asparagine', 'glutamine', 'aspartic-acid', 'glutamic-acid', 'lysine', 'arginine', 'histidine'], targetCount: 20 },
+    title: 'Les 20 acides aminés', desc: 'Construisez les 20 acides aminés protéinogènes.',
+    na: 10,
+  },
+  {
+    z: null, period: 5, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['glucose', 'amp', 'adp', 'atp', 'nad-plus'], targetCount: 5 },
+    title: 'Énergie cellulaire', desc: 'Assemblez le glucose, les nucléotides énergétiques et NAD⁺.',
+    na: 5,
+  },
+  {
+    z: null, period: 5, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['oleic-acid', 'alpha-linolenic-acid', 'epa', 'dha', 'cholesterol'], targetCount: 5 },
+    title: 'Oméga-3 & Lipides', desc: 'Découvrez les lipides emblématiques, les oméga-3 et le cholestérol.',
+    na: 5,
+  },
+  {
+    z: null, period: 6, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['heme-b', 'chlorophyll-a'], targetCount: 2 },
+    title: 'Souffle & Lumière du vivant', desc: 'Reconstituez l’hème B et la chlorophylle A.',
+    na: 10,
+  },
+  {
+    z: null, period: 4, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['vanillin', 'menthol', 'limonene', 'cinnamaldehyde', 'eugenol', 'geosmin', 'muscone'], targetCount: 7 },
+    title: 'L’orgue du parfumeur', desc: 'Découvrez les 7 molécules emblématiques de l’orgue olfactif.',
+    na: 5,
+  },
+  {
+    z: null, period: 5, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['indigo', 'tyrian-purple', 'methylene-blue', 'phenolphthalein', 'fluorescein', 'luminol', 'copper-phthalocyanine'], targetCount: 7 },
+    title: 'La palette du chimiste', desc: 'Reconstituez les grandes couleurs historiques et fluorescentes.',
+    na: 5,
+  },
+  {
+    z: null, period: 6, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['olivine', 'malachite', 'azurite', 'beryl', 'apatite', 'prussian-blue', 'ybco'], targetCount: 7 },
+    title: 'Cabinet de minéralogie', desc: 'Collectionnez les 7 trésors du cabinet minéralogique.',
+    na: 10,
+  },
+  {
+    z: null, period: 6, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['adamantane', 'cubane', 'ferrocene', '18-crown-6'], targetCount: 4 },
+    title: 'Géométries impossibles', desc: 'Construisez les quatre géométries endgame les plus singulières.',
+    na: 10,
+  },
+  {
+    z: null, period: 6, type: 'molecule_slugs',
+    params: { moleculeSlugs: ['buckminsterfullerene', 'fullerene-c70'], targetCount: 2 },
+    title: 'Maître du carbone', desc: 'Synthétisez C₆₀ et C₇₀, les cages de carbone majestueuses.',
+    na: 10,
+  },
+  {
+    z: null, period: 7, type: 'total_molecules',
+    params: { targetCount: 1158 },
+    title: 'Complétion du Codex',
+    desc: 'Découvrez les 1 158 molécules du catalogue pour achever l’Encyclopédie vivante.',
+    na: 10,
+  },
+];
+
 const VALID_MISSION_TIERS = new Set<number>([1, 3, 5, 10]);
 
 function calibrateMissionRewardNa(m: CompactMission): number {
@@ -1123,18 +1212,32 @@ function calibrateMissionRewardNa(m: CompactMission): number {
   return 10 satisfies MissionRewardTier;
 }
 
-export const MISSIONS: MissionDefinition[] = COMPACT_MISSIONS.map((m, idx) => ({
-  id: m.isGate ? `gate-p${m.period}` : `unlock-z${m.z}`,
-  title_fr: m.title,
-  description_fr: m.desc,
-  mission_type: m.type,
-  params_json: m.params,
-  reward_atomic_number: m.z,
-  reward_na: calibrateMissionRewardNa(m),
-  is_period_gate: Boolean(m.isGate),
-  required_period: m.period,
-  sort_order: idx + 1,
-}));
+export const MISSIONS: MissionDefinition[] = [
+  ...COMPACT_MISSIONS.map((m, idx) => ({
+    id: m.isGate ? `gate-p${m.period}` : `unlock-z${m.z}`,
+    title_fr: m.title,
+    description_fr: m.desc,
+    mission_type: m.type,
+    params_json: m.params,
+    reward_atomic_number: m.z,
+    reward_na: calibrateMissionRewardNa(m),
+    is_period_gate: Boolean(m.isGate),
+    required_period: m.period,
+    sort_order: idx + 1,
+  })),
+  ...THEMATIC_MISSIONS.map((m, idx) => ({
+    id: `thematic-${idx + 1}`,
+    title_fr: m.title,
+    description_fr: m.desc,
+    mission_type: m.type,
+    params_json: m.params,
+    reward_atomic_number: null,
+    reward_na: calibrateMissionRewardNa(m),
+    is_period_gate: false,
+    required_period: m.period,
+    sort_order: COMPACT_MISSIONS.length + idx + 1,
+  })),
+];
 
 export const MISSION_BY_REWARD_Z: Map<number, MissionDefinition> = new Map(
   MISSIONS.filter((m) => m.reward_atomic_number !== null).map((m) => [

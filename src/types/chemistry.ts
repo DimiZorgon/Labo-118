@@ -116,12 +116,18 @@ export type MissionType =
   | 'quiz_3d'
   | 'total_molecules'
   | 'specific_molecule'
+  | 'molecule_slugs'
+  | 'pharma_count'
+  | 'solution_count'
+  | 'atom_count_min'
   | 'period_elements_count';
 
 export interface MissionParams {
   targetCount?: number;
   atomicNumber?: number;
   moleculeSlug?: string;
+  moleculeSlugs?: string[];
+  minimumAtomCount?: number;
   period?: number;
   minimumMoleculeCount?: number;
 }
@@ -150,9 +156,13 @@ export interface AchievementCondition {
     | 'daily_count'
     | 'total_atoms'
     | 'total_molecules'
+    | 'pharma_count'
+    | 'solution_count'
+    | 'atom_count_min'
     | 'elements_with_discovery';
   atomicNumber?: number;
   moleculeSlugs?: string[];
+  minimumAtomCount?: number;
   target: number;
 }
 

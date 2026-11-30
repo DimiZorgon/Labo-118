@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlaskConical, Lock, Search } from 'lucide-react';
 import { ATOM_BY_Z } from '../../data/atoms';
 import { MOLECULES } from '../../data/molecules';
@@ -56,6 +56,11 @@ export function CodexView({
   const [showDiscovered, setShowDiscovered] = useState(initialShowDiscovered);
   const [atomFilterZ, setAtomFilterZ] = useState<number>(initialAtomFilterZ);
   const [selectedMol, setSelectedMol] = useState<MoleculeDefinition | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(120);
+
+  useEffect(() => {
+    setVisibleLimit(120);
+  }, [query, filter, showDiscovered, atomFilterZ]);
 
   const discoveredSet = useMemo(() => new Set(Object.keys(discoveredMolecules)), [discoveredMolecules]);
   const unlockedSet = useMemo(() => new Set(unlockedAtoms), [unlockedAtoms]);
@@ -340,8 +345,22 @@ export function CodexView({
             {t('codex.moleculesHeading', { count: standalones.length }, locale)}
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {standalones.map(renderMoleculeCard)}
+            {standalones.slice(0, visibleLimit).map(renderMoleculeCard)}
           </div>
+          {visibleLimit < standalones.length && (
+            <div className="flex justify-center">
+              <NeoButton
+                type="button"
+                variant="default"
+                onClick={() => setVisibleLimit((limit) => limit + 120)}
+              >
+                {locale === 'fr'
+                  ? `Afficher plus (${Math.min(120, standalones.length - visibleLimit)})`
+                  : `Show more (${Math.min(120, standalones.length - visibleLimit)})`
+                }
+              </NeoButton>
+            </div>
+          )}
         </section>
       )}
 

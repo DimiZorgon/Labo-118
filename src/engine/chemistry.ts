@@ -22,6 +22,7 @@ export interface SimpleEdge {
 
 const DEFAULT_NEUTRAL_VALENCE: Record<number, number> = {
   1: 1, // H
+  54: 2, // Xe
   3: 1, // Li
   4: 2, // Be
   5: 3, // B
@@ -97,16 +98,23 @@ export function getMaxBondCapacity(
   allowCounterIonValence = false
 ): number {
   const atom = ATOM_BY_Z.get(atomicNumber);
-  if (!atom || atom.is_noble_gas) return 0;
+  if (!atom || (atom.is_noble_gas && atomicNumber !== 54)) return 0;
 
   let strictMax = atom.max_valence;
+  // Boron can be tetravalent in diborane and borohydride-type structures.
+  if (atomicNumber === 5) {
+    strictMax = 4;
+  }
   // Positive ions allow oxonium (H3O+ -> O has 3 bonds)
   if ((globalCharge > 0 || allowCounterIonValence) && atomicNumber === 8) {
     strictMax = 3;
   }
-  // Negative boron/aluminium complexes (BH4-, AlH4-)
-  if ((globalCharge < 0 || allowCounterIonValence) && (atomicNumber === 5 || atomicNumber === 13)) {
+  // Negative boron/aluminium complexes (BH4-, AlH4-; AlF6 3-)
+  if ((globalCharge < 0 || allowCounterIonValence) && atomicNumber === 5) {
     strictMax = 4;
+  }
+  if ((globalCharge < 0 || allowCounterIonValence) && atomicNumber === 13) {
+    strictMax = 6;
   }
 
   if (mode === 'strict') {
@@ -540,7 +548,7 @@ function computeSingleComponentCanonicalKey(
   // Individualization-refinement canonical labeling (Nauty/McKay-inspired)
   // Twin leaves with identical parent & symbol never cause branching!
   let bestSerialization: string | null = null;
-  let searchBudget = 256;
+  let searchBudget = n > 60 ? 48 : 256;
 
   function search(colorArr: number[]): void {
     if (searchBudget <= 0) return;

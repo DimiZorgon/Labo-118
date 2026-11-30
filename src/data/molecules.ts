@@ -1,5 +1,6 @@
 import { ATOM_BY_SYMBOL } from './atoms';
 import { EXTRA_MOLECULE_SPECS } from './moleculesExtra';
+import { EXPANDED_MOLECULE_SEEDS } from './moleculesExpanded';
 import {
   computeAtomComposition,
   computeCanonicalGraphHash,
@@ -4586,10 +4587,19 @@ const ALL_SEEDS: RawMoleculeSeed[] = [
       graph: skeletonWithH(heavy, edges, hCounts),
     })
   ),
+  ...EXPANDED_MOLECULE_SEEDS.filter(
+    (seed) => !RAW_SLUGS.has(seed.slug)
+      && !EXTRA_MOLECULE_SPECS.some((extra) => extra.slug === seed.slug)
+  ).map((seed) => ({ ...seed })),
 ];
 
 function buildMolecules(): MoleculeDefinition[] {
+  const seedSlugs = new Set<string>();
   const prelim = ALL_SEEDS.map((seed) => {
+    if (seedSlugs.has(seed.slug)) {
+      throw new Error(`Duplicate molecule slug: ${seed.slug}`);
+    }
+    seedSlugs.add(seed.slug);
     const charge = seed.charge ?? 0;
     const { nodes, edges } = parseRawMoleculeGraph(seed.graph, charge);
     const isSolution = seed.is_solution ?? !isConnectedGraph(nodes, edges);
@@ -4641,6 +4651,15 @@ function buildMolecules(): MoleculeDefinition[] {
       },
     };
   });
+
+  const hashSlugs = new Map<string, string>();
+  for (const item of prelim) {
+    const existing = hashSlugs.get(item.def.canonical_graph_hash);
+    if (existing) {
+      throw new Error(`Canonical graph hash collision: ${existing} / ${item.def.slug}`);
+    }
+    hashSlugs.set(item.def.canonical_graph_hash, item.def.slug);
+  }
 
   // Automatically detect constitutional isomer groups (same Hill formula & charge, count >= 2, excluding solutions)
   const hillCounts = new Map<string, number>();

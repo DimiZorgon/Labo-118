@@ -214,7 +214,13 @@
     "unlocksAtom": "Débloque {symbol} ({name})",
     "moleculeProgress": "Codex : {progress} / {target} molécules",
     "nobleBadgesTitle": "Les 7 Badges des Gaz Nobles",
-    "achievementsHeading": "Succès du laboratoire ({unlocked}/{total})"
+    "achievementsHeading": "Succès du laboratoire ({unlocked}/{total})",
+    "thematicHeading": "Parcours thématiques",
+    "pharmacopoeia": "Pharmacopée & Médecine",
+    "biochemistry": "Biochimie & Vivant",
+    "perfumer": "Parfumeur & Coloriste",
+    "mineralogy": "Minéralogie & Chimie insolite",
+    "endgame": "Architecte moléculaire"
   },
   "daily": {
     "title": "Molécule du jour",

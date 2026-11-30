@@ -98,6 +98,24 @@ describe('3D VSEPR & Force-Directed Geometry Solver', () => {
     );
     expect(single[0].position).toEqual([0, 0, 0]);
   });
+
+  it('produces finite layouts for large cages and biomolecules', () => {
+    for (const slug of [
+      'vancomycin',
+      'cyclosporine-a',
+      'vitamin-b12',
+      'buckminsterfullerene',
+      'fullerene-c70',
+    ]) {
+      const placed = layoutFromSlug(slug);
+      expect(placed.length, `Missing or empty layout for ${slug}`).toBeGreaterThan(0);
+      for (const node of placed) {
+        expect(Number.isFinite(node.position[0]), `${slug} x coordinate`).toBe(true);
+        expect(Number.isFinite(node.position[1]), `${slug} y coordinate`).toBe(true);
+        expect(Number.isFinite(node.position[2]), `${slug} z coordinate`).toBe(true);
+      }
+    }
+  });
 });
 
 function makeFreshNodes(symbols: string[], prefix = 'g'): GraphNode[] {

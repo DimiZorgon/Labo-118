@@ -519,6 +519,9 @@ export function solveMoleculeGeometry3D(
 ): GraphNode[] {
   const n = nodes.length;
   if (n === 0) return [];
+  if (n > 60 && iterations === 110) {
+    iterations = 72;
+  }
   if (n === 1) {
     if (lockedIds?.has(nodes[0].id)) {
       return [{ ...nodes[0], position: sanitizeVec3(nodes[0].position) }];

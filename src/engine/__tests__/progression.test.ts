@@ -67,8 +67,9 @@ describe('Nₐ Economy', () => {
 
 describe('Progression Engine — 118/118 Anti-Softlock Proof', () => {
   it('has exactly 117 element-unlock missions covering Z=2..118 with zero duplicates', () => {
-    expect(MISSIONS.length).toBe(117);
-    const rewardZs = new Set(MISSIONS.map((m) => m.reward_atomic_number));
+    const elementMissions = MISSIONS.filter((m) => m.reward_atomic_number !== null);
+    expect(elementMissions.length).toBe(117);
+    const rewardZs = new Set(elementMissions.map((m) => m.reward_atomic_number));
     expect(rewardZs.size).toBe(117);
     expect(rewardZs.has(1)).toBe(false); // H is unlocked at start
     for (let z = 2; z <= 118; z++) {
@@ -92,6 +93,11 @@ describe('Progression Engine — 118/118 Anti-Softlock Proof', () => {
           `Unknown molecule slug in mission ${m.id}: ${m.params_json.moleculeSlug}`
         ).toBe(true);
       }
+      if (m.mission_type === 'molecule_slugs') {
+        for (const slug of m.params_json.moleculeSlugs ?? []) {
+          expect(MOLECULE_BY_ID.has(slug), `Unknown slug in thematic mission ${m.id}: ${slug}`).toBe(true);
+        }
+      }
     }
 
     const result = simulateFullProgression(MISSIONS, MOLECULES);
@@ -101,7 +107,7 @@ describe('Progression Engine — 118/118 Anti-Softlock Proof', () => {
     expect(result.currentPeriod).toBe(7);
     expect(result.discoveredMolecules.size).toBe(MOLECULES.length);
     expect(result.milestones.map((milestone) => milestone.requiredMoleculeCount)).toEqual([
-      1, 30, 75, 140, 210, 300, 542,
+      1, 30, 100, 250, 500, 750, Math.ceil(MOLECULES.length * 0.95),
     ]);
     for (const milestone of result.milestones) {
       expect(milestone.discoveredMoleculeCount).toBeGreaterThanOrEqual(

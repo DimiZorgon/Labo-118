@@ -98,6 +98,9 @@ export function getMissionText(
 
   const p = mission.params_json;
   const target = p.targetCount ?? 1;
+  if (MISSION_EN[mission.id]) {
+    return MISSION_EN[mission.id];
+  }
   let description = '';
 
   switch (mission.mission_type) {
@@ -142,12 +145,41 @@ export function getMissionText(
         description += ` Also discover at least ${p.minimumMoleculeCount} molecules to complete the Codex.`;
       }
       break;
+    case 'molecule_slugs':
+      description = `Discover ${target} target molecule${target > 1 ? 's' : ''} from this thematic collection.`;
+      break;
+    case 'pharma_count':
+      description = `Discover ${target} molecule${target > 1 ? 's' : ''} with a pharmaceutical note.`;
+      break;
+    case 'solution_count':
+      description = `Discover ${target} solution${target > 1 ? 's' : ''} from the catalogue.`;
+      break;
+    case 'atom_count_min':
+      description = `Discover ${target} molecule${target > 1 ? 's' : ''} containing at least ${p.minimumAtomCount ?? 50} atoms.`;
+      break;
     default:
       description = mission.description_fr;
   }
 
   return { title, description };
 }
+
+const MISSION_EN: Record<string, { title: string; description: string }> = {
+  'thematic-1': { title: 'Pain Relief & NSAIDs', description: 'Synthesize 5 pain-relief and anti-inflammatory molecules.' },
+  'thematic-2': { title: 'Antibiotic Arsenal', description: 'Discover 5 major hospital antibiotics.' },
+  'thematic-3': { title: 'Hospital Emergency Kit', description: 'Synthesize 5 key emergency-care molecules.' },
+  'thematic-4': { title: 'Essential Vitamins', description: 'Discover 8 essential vitamins.' },
+  'thematic-5': { title: 'The 20 Amino Acids', description: 'Build all 20 proteinogenic amino acids.' },
+  'thematic-6': { title: 'Cellular Energy', description: 'Assemble glucose, energetic nucleotides, and NAD⁺.' },
+  'thematic-7': { title: 'Omega-3 & Lipids', description: 'Discover the landmark lipids and omega-3 molecules.' },
+  'thematic-8': { title: 'Living Breath & Light', description: 'Rebuild heme B and chlorophyll A.' },
+  'thematic-9': { title: 'The Perfumer’s Organ', description: 'Discover 7 emblematic fragrance molecules.' },
+  'thematic-10': { title: 'The Chemist’s Palette', description: 'Recreate historical and fluorescent colors.' },
+  'thematic-11': { title: 'Mineralogy Cabinet', description: 'Collect 7 mineralogical treasures.' },
+  'thematic-12': { title: 'Impossible Geometries', description: 'Build the 4 most distinctive endgame geometries.' },
+  'thematic-13': { title: 'Master of Carbon', description: 'Synthesize C₆₀ and C₇₀ carbon cages.' },
+  'thematic-14': { title: 'Codex Completion', description: 'Discover all 1,158 molecules in the catalogue.' },
+};
 
 const ACHIEVEMENT_EN: Record<string, { title: string; description: string }> = {
   noble_he: { title: 'Helium Badge (Period 1)', description: 'Complete Period 1 and unlock Helium (He).' },
@@ -168,7 +200,7 @@ const ACHIEVEMENT_EN: Record<string, { title: string; description: string }> = {
   codex_explorer: { title: 'Codex Explorer', description: 'Discover 50 distinct molecules in the lab.' },
   codex_scholar: { title: 'Molecular Scholar', description: 'Discover 150 distinct molecules.' },
   codex_savant: { title: 'Lab Savant', description: 'Discover 300 distinct molecules.' },
-  codex_grandmaster: { title: 'Living Encyclopedia', description: 'Discover all 550 molecules in the Codex!' },
+  codex_grandmaster: { title: 'Living Encyclopedia', description: 'Discover all 1,158 molecules in the Codex!' },
   organic_master: { title: 'Organic Grandmaster', description: 'Discover 50 molecules containing Carbon (C).' },
   ion_master: { title: 'High Voltage', description: 'Discover 15 different ions (cations or anions).' },
   ring_master: { title: 'Ring Architect', description: 'Discover 25 cyclic molecules.' },
@@ -179,6 +211,15 @@ const ACHIEVEMENT_EN: Record<string, { title: string; description: string }> = {
   nuclear_pioneer: { title: 'Nuclear Pioneer', description: 'Synthesize 3 actinide or superheavy compounds (e.g. UO₂, UF₆, PuO₂, ThO₂, RfCl₄, HsO₄…).' },
   redox_master: { title: 'Redox Master', description: 'Synthesize 4 key redox species (Fe₂(SO₄)₃, K₂Cr₂O₇, KMnO₄, Na₂S₂O₃, S₄O₆²⁻, S₂O₈²⁻, I₃⁻, MnSO₄, Cr₂(SO₄)₃, or Ce(SO₄)₂).' },
   periodic_alchemist: { title: 'Universal Alchemist', description: 'Discover at least 1 molecule for each of the 111 reactive elements!' },
+  pharma_apprentice: { title: 'Pharmacy Apprentice', description: 'Discover 15 molecules with a pharmaceutical note.' },
+  pharma_collector: { title: 'Hospital Collector', description: 'Discover 50 molecules with a pharmaceutical note.' },
+  pharmacopoeia_master: { title: 'Master Pharmacist', description: 'Discover 100 molecules with a pharmaceutical note.' },
+  pharmacopoeia_grandmaster: { title: 'Medical Academy', description: 'Discover 200 molecules with a pharmaceutical note.' },
+  solution_master: { title: 'Solutions Master', description: 'Discover all 32 solutions in the extended catalogue.' },
+  noble_rebel: { title: 'Rulebreaker', description: 'Synthesize xenon difluoride, XeF₂, the game’s first noble-gas compound.' },
+  molecular_titan: { title: 'Molecular Titan', description: 'Build a molecule containing at least 50 atoms.' },
+  giant_architect: { title: 'Giant Architect', description: 'Build a giant molecule containing at least 100 atoms.' },
+  carbon_master: { title: 'Carbon Master', description: 'Discover buckminsterfullerene C₆₀ and fullerene C₇₀.' },
 };
 
 export function getAchievementText(
