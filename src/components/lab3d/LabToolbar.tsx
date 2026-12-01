@@ -614,21 +614,6 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
 
           <button
             type="button"
-            aria-disabled={!hasNodes && charge === 0}
-            aria-label={t('lab.tools.trash', undefined, locale)}
-            title={t('lab.tools.trash', undefined, locale)}
-            onClick={() => {
-              if (!hasNodes && charge === 0) return;
-              clearWorkbench();
-              setLiveStatus('Plateau 3D vidé.');
-            }}
-            className="neo-btn hidden bg-rose-100 px-2 py-1.5 text-xs sm:inline-flex"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
             aria-pressed={activeTool === 'erase'}
             aria-label={t('lab.tools.erase', undefined, locale)}
             title={t('lab.tools.erase', undefined, locale)}
