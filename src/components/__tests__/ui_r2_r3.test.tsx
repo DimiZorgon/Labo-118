@@ -110,6 +110,31 @@ describe('R2 & R3 UI/i18n Requirements', () => {
   });
 
   describe('R2.1 — Mobile toolbar swap (erase & trash)', () => {
+    it('renders only one trash button on mobile, immediately after Link', () => {
+      Object.defineProperty(globalThis, 'window', {
+        value: { innerWidth: 375, innerHeight: 812 },
+        configurable: true,
+        writable: true,
+      });
+
+      const html = renderToStaticMarkup(<LabToolbar onOpenHints={() => {}} />);
+      const group1 = html.match(/aria-label="Outils d’édition"[\s\S]*?<\/div>/)?.[0] ?? '';
+
+      expect(html.match(/aria-label="Vider le plateau"/g)).toHaveLength(1);
+      expect(group1.indexOf('aria-label="Vider le plateau"')).toBeGreaterThan(
+        group1.indexOf('aria-label="Lier"')
+      );
+    });
+
+    it('renders only one trash button visible on desktop', () => {
+      const html = renderToStaticMarkup(<LabToolbar onOpenHints={() => {}} />);
+      const desktopTrashButtons = [
+        ...html.matchAll(/<button\b[^>]*aria-label="Vider le plateau"[^>]*>/g),
+      ].filter(([button]) => button.includes('sm:inline-flex'));
+
+      expect(desktopTrashButtons).toHaveLength(1);
+    });
+
     it('swaps erase and trash between Group 1 and Group 2 on < sm in responsive toolbar', () => {
       const html = renderToStaticMarkup(<LabToolbar onOpenHints={() => {}} />);
 
