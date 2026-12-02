@@ -6,7 +6,7 @@ import type { DifficultyMode } from '../../types/chemistry';
 import { ModalDialog } from '../ui/ModalDialog';
 import { NeoButton } from '../ui/NeoButton';
 
-export function OnboardingModal() {
+export function OnboardingModal({ onPrefetchLab }: { onPrefetchLab?: () => void } = {}) {
   const hasChosenDifficulty = useGameStore((s) => s.hasChosenDifficulty);
   const chooseDifficulty = useGameStore((s) => s.chooseDifficulty);
   const locale = useGameStore((s) => s.locale);
@@ -38,7 +38,7 @@ export function OnboardingModal() {
               type="button"
               aria-pressed={selected === 'simplified'}
               onClick={() => setSelected('simplified')}
-              className={`touch-target cursor-pointer rounded-xl border-2 border-zinc-900 p-3 text-left transition-all sm:p-4 ${
+              className={`touch-target cursor-pointer rounded-xl border-2 border-zinc-900 p-3 text-left motion-safe:transition-[transform,box-shadow,background-color] motion-safe:duration-150 sm:p-4 ${
                 selected === 'simplified'
                   ? 'bg-emerald-100 shadow-[4px_4px_0px_#18181b] -translate-y-0.5'
                   : 'bg-white shadow-[2px_2px_0px_#18181b]'
@@ -62,7 +62,7 @@ export function OnboardingModal() {
               type="button"
               aria-pressed={selected === 'strict'}
               onClick={() => setSelected('strict')}
-              className={`touch-target cursor-pointer rounded-xl border-2 border-zinc-900 p-3 text-left transition-all sm:p-4 ${
+              className={`touch-target cursor-pointer rounded-xl border-2 border-zinc-900 p-3 text-left motion-safe:transition-[transform,box-shadow,background-color] motion-safe:duration-150 sm:p-4 ${
                 selected === 'strict'
                   ? 'bg-amber-100 shadow-[4px_4px_0px_#18181b] -translate-y-0.5'
                   : 'bg-white shadow-[2px_2px_0px_#18181b]'
@@ -89,6 +89,8 @@ export function OnboardingModal() {
             variant="primary"
             size="lg"
             autoFocus
+            onPointerEnter={onPrefetchLab}
+            onFocus={onPrefetchLab}
             onClick={() => chooseDifficulty(selected)}
             className="touch-target w-full sm:w-auto"
           >

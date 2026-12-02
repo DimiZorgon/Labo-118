@@ -90,7 +90,7 @@ export function HintPopover({ open, onClose }: { open: boolean; onClose: () => v
                       {unlocked ? (
                         tier.content
                       ) : (
-                        <span className="italic text-zinc-500">
+                        <span className="italic text-zinc-600">
                           {t('hints.lockedPrompt', undefined, locale)}
                         </span>
                       )}

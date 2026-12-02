@@ -58,7 +58,7 @@ export function DailyMoleculeModal({ open, onClose }: { open: boolean; onClose: 
             <p className="mt-2.5 font-display text-xl font-bold text-zinc-900 break-words sm:mt-3 sm:text-2xl">
               « {getMoleculeName(dailyMol, locale)} »
             </p>
-            <p className="mt-1 text-xs italic text-zinc-500">
+            <p className="mt-1 text-xs italic text-zinc-600">
               {t('daily.hiddenHint', undefined, locale)}
             </p>
           </div>

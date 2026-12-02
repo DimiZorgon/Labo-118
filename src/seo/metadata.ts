@@ -120,18 +120,18 @@ export const ROUTE_CONFIGS: RouteSeoConfig[] = [
     path: '/en/',
     title: 'Labo 118 — Periodic Alchemy | Interactive 3D Chemistry & Molecule Lab',
     description:
-      'Build atoms in 3D, craft 550 real molecules, ions, and isomers, and unlock all 118 elements of the periodic table in a free browser-based chemistry game.',
+      `Build atoms in 3D, craft ${MOLECULE_COUNT} real molecules, ions, and isomers, and unlock all ${ELEMENT_COUNT} elements of the periodic table in a free browser-based chemistry game.`,
     keywords:
       '3D chemistry game, interactive periodic table, molecule builder 3D, VSEPR geometry, constitutional isomers, redox chemistry, Labo 118',
     ogImage: '/og-image-en.png',
-    ogImageAlt: 'Labo 118 — Periodic Alchemy: interactive 3D chemistry workbench with 550 molecules and 118 elements',
+    ogImageAlt: `Labo 118 — Periodic Alchemy: interactive 3D chemistry workbench with ${MOLECULE_COUNT} molecules and ${ELEMENT_COUNT} elements`,
     breadcrumbName: '3D Lab',
     h1: 'Labo 118 — Interactive 3D Chemistry & Molecule Workbench',
     noscriptSummary:
-      'Real-time 3D educational chemistry sandbox in your browser: start from Hydrogen (H), snap-bond atoms with live VSEPR geometry, discover 550 molecules, and complete all 118 elements of the periodic table.',
+      `Real-time 3D educational chemistry sandbox in your browser: start from Hydrogen (H), snap-bond atoms with live VSEPR geometry, discover ${MOLECULE_COUNT} molecules, and complete all ${ELEMENT_COUNT} elements of the periodic table.`,
     noscriptHighlights: [
       'Interactive 3D Three.js workbench with automatic single/double/triple bond deduction',
-      '550 molecules, 57 ions, 116 cyclic rings, and 29 constitutional isomer families',
+      `${MOLECULE_COUNT} molecules, 57 ions, 116 cyclic rings, and 29 constitutional isomer families`,
       'Discovery Mode (relaxed) and Strict Chemist Mode (octet rule & exact valences)',
       '100% client-side offline save: zero account needed',
     ],
@@ -163,15 +163,15 @@ export const ROUTE_CONFIGS: RouteSeoConfig[] = [
     view: 'codex',
     locale: 'en',
     path: '/en/codex/',
-    title: 'Molecule Codex: 550 Molecules, Ions & Isomers in 3D | Labo 118',
+    title: `Molecule Codex: ${MOLECULE_COUNT} Molecules, Ions & Isomers in 3D | Labo 118`,
     description:
-      'Browse the 550-molecule 3D Codex: organic compounds, biomolecules, pharmaceuticals, polyatomic ions, redox salts, and constitutional isomer families.',
+      `Browse the ${MOLECULE_COUNT}-molecule 3D Codex: organic compounds, biomolecules, pharmaceuticals, polyatomic ions, redox salts, and constitutional isomer families.`,
     keywords:
       'molecule codex, 3D molecules, constitutional isomers, polyatomic ions, redox salts, biochemistry, pharmaceuticals, Labo 118',
     ogImage: '/og-image-en.png',
-    ogImageAlt: '550-molecule 3D Codex in Labo 118',
+    ogImageAlt: `${MOLECULE_COUNT}-molecule 3D Codex in Labo 118`,
     breadcrumbName: 'Codex',
-    h1: 'Codex of 550 Molecules, Ions & Constitutional Isomers',
+    h1: `Codex of ${MOLECULE_COUNT} Molecules, Ions & Constitutional Isomers`,
     noscriptSummary:
       'Searchable 3D molecular encyclopedia with filters for ions, rings, isomers, and element composition, plus IUPAC names, VSEPR shapes, and molar mass.',
     noscriptHighlights: [

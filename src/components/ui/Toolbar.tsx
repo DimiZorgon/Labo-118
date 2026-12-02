@@ -45,11 +45,20 @@ export function Toolbar({
       });
     };
 
-    initTabStops();
+    let rafId: number | null = null;
+    const scheduleInitTabStops = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        initTabStops();
+      });
+    };
 
-    const observer = new MutationObserver(() => initTabStops());
+    scheduleInitTabStops();
+
+    const observer = new MutationObserver(scheduleInitTabStops);
     observer.observe(bar, { childList: true, subtree: true });
-    window.addEventListener('resize', initTabStops);
+    window.addEventListener('resize', scheduleInitTabStops);
 
     const onFocusIn = (e: FocusEvent) => {
       const items = getItems();
@@ -91,8 +100,9 @@ export function Toolbar({
     bar.addEventListener('focusin', onFocusIn);
     bar.addEventListener('keydown', onKeyDown);
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       observer.disconnect();
-      window.removeEventListener('resize', initTabStops);
+      window.removeEventListener('resize', scheduleInitTabStops);
       bar.removeEventListener('focusin', onFocusIn);
       bar.removeEventListener('keydown', onKeyDown);
     };

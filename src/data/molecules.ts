@@ -1,6 +1,7 @@
 import { ATOM_BY_SYMBOL } from './atoms';
 import { EXTRA_MOLECULE_SPECS } from './moleculesExtra';
 import { EXPANDED_MOLECULE_SEEDS } from './moleculesExpanded';
+import { PRECOMPUTED_MOLECULE_HASHES } from './precomputedHashes';
 import {
   computeAtomComposition,
   computeCanonicalGraphHash,
@@ -4605,7 +4606,8 @@ function buildMolecules(): MoleculeDefinition[] {
     const isSolution = seed.is_solution ?? !isConnectedGraph(nodes, edges);
     const hillFormula = computeHillFormula(nodes, charge);
     const displayFormula = seed.formulaOverride ?? computeDisplayFormula(nodes, charge);
-    const hash = computeCanonicalGraphHash(nodes, edges, charge);
+    const hash =
+      PRECOMPUTED_MOLECULE_HASHES[seed.slug] ?? computeCanonicalGraphHash(nodes, edges, charge);
     const composition = computeAtomComposition(nodes);
     const ring = hasRing(nodes, edges);
 

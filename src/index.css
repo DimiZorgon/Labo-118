@@ -53,6 +53,24 @@
   padding-left: var(--safe-left);
 }
 
+@font-face {
+  font-family: 'Plus Jakarta Sans Fallback';
+  src: local('Segoe UI'), local('Arial'), local('Helvetica Neue');
+  size-adjust: 102%;
+  ascent-override: 95%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Fredoka Fallback';
+  src: local('Segoe UI'), local('Arial Rounded MT Bold'), local('Arial');
+  size-adjust: 103%;
+  ascent-override: 93%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
 @layer base {
   html,
   body,
@@ -65,7 +83,7 @@
     overscroll-behavior-x: none;
     background-color: var(--paper-bg);
     color: var(--ink);
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -73,7 +91,7 @@
   h2,
   h3,
   .font-display {
-    font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Fredoka', 'Fredoka Fallback', 'Plus Jakarta Sans', system-ui, sans-serif;
   }
 
   .font-mono {

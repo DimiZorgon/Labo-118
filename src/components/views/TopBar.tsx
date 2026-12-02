@@ -309,7 +309,7 @@ export function TopBar({ onOpenSettings, onOpenDaily, onOpenQuiz }: TopBarProps)
                 {showNavLabels && <span>{item.label}</span>}
                 {item.badge && item.badge > 0 ? (
                   <span
-                    className="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-zinc-900 bg-rose-500 px-1 font-mono text-[10px] font-extrabold text-white"
+                    className="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-zinc-900 bg-rose-600 px-1 font-mono text-[10px] font-extrabold text-white"
                     aria-label={t('nav.claimableMissionsAria', { count: item.badge }, locale)}
                   >
                     {item.badge}
@@ -370,7 +370,7 @@ export function TopBar({ onOpenSettings, onOpenDaily, onOpenQuiz }: TopBarProps)
                 title={dailyTitle}
                 className={`neo-btn relative shrink-0 px-2 py-1.5 text-xs whitespace-nowrap ${
                   !dailyUnlocked
-                    ? 'bg-zinc-100 text-zinc-500'
+                    ? 'bg-zinc-100 text-zinc-700'
                     : dailyDoneToday
                       ? 'bg-emerald-200 text-emerald-950'
                       : 'bg-violet-200 text-zinc-900'

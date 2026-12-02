@@ -4,7 +4,7 @@ type Variant = 'default' | 'primary' | 'amber' | 'emerald' | 'rose' | 'violet';
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   default: 'bg-white text-zinc-900',
-  primary: 'bg-blue-500 text-white',
+  primary: 'bg-blue-600 text-white',
   amber: 'bg-amber-300 text-zinc-900',
   emerald: 'bg-emerald-300 text-zinc-900',
   rose: 'bg-rose-300 text-zinc-900',

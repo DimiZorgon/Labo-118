@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { MISSIONS } from './data/missions';
 import { MOLECULES, MOLECULE_BY_ID } from './data/molecules';
@@ -15,18 +15,43 @@ import {
 import { useGameStore } from './store/useGameStore';
 import { FormattedFormula } from './utils/formatFormula';
 import { AtomDock } from './components/lab3d/AtomDock';
-import { HintPopover } from './components/lab3d/HintPopover';
-import { LabCanvas } from './components/lab3d/LabCanvas';
 import { LabToolbar } from './components/lab3d/LabToolbar';
-import { DailyMoleculeModal } from './components/modals/DailyMoleculeModal';
-import { DiscoveryModal } from './components/modals/DiscoveryModal';
 import { OnboardingModal } from './components/modals/OnboardingModal';
-import { Quiz3DModal } from './components/modals/Quiz3DModal';
-import { SettingsModal } from './components/modals/SettingsModal';
-import { CodexView } from './components/views/CodexView';
-import { MissionsView } from './components/views/MissionsView';
-import { PeriodicTableView } from './components/views/PeriodicTableView';
 import { TopBar } from './components/views/TopBar';
+
+const importLabCanvas = () => import('./components/lab3d/LabCanvas');
+const LabCanvas = lazy(() => importLabCanvas().then((m) => ({ default: m.LabCanvas })));
+const PeriodicTableView = lazy(() =>
+  import('./components/views/PeriodicTableView').then((m) => ({ default: m.PeriodicTableView }))
+);
+const CodexView = lazy(() =>
+  import('./components/views/CodexView').then((m) => ({ default: m.CodexView }))
+);
+const MissionsView = lazy(() =>
+  import('./components/views/MissionsView').then((m) => ({ default: m.MissionsView }))
+);
+const HintPopover = lazy(() =>
+  import('./components/lab3d/HintPopover').then((m) => ({ default: m.HintPopover }))
+);
+const DailyMoleculeModal = lazy(() =>
+  import('./components/modals/DailyMoleculeModal').then((m) => ({ default: m.DailyMoleculeModal }))
+);
+const DiscoveryModal = lazy(() =>
+  import('./components/modals/DiscoveryModal').then((m) => ({ default: m.DiscoveryModal }))
+);
+const Quiz3DModal = lazy(() =>
+  import('./components/modals/Quiz3DModal').then((m) => ({ default: m.Quiz3DModal }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/modals/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+
+let labCanvasPrefetched = false;
+function prefetchLabCanvas() {
+  if (labCanvasPrefetched) return;
+  labCanvasPrefetched = true;
+  void importLabCanvas();
+}
 
 export function App() {
   const activeView = useGameStore((s) => s.activeView);
@@ -47,6 +72,8 @@ export function App() {
   const completedQuizDates = useGameStore((s) => s.completedQuizDates);
   const quizCompletionsCount = useGameStore((s) => s.quizCompletionsCount);
   const difficultyMode = useGameStore((s) => s.difficultyMode);
+  const hasChosenDifficulty = useGameStore((s) => s.hasChosenDifficulty);
+  const hasPendingDiscovery = useGameStore((s) => s.pendingDiscovery !== null);
   const toasts = useGameStore((s) => s.toasts);
   const dismissToast = useGameStore((s) => s.dismissToast);
 
@@ -217,7 +244,23 @@ export function App() {
             >
               <h1 className="visually-hidden">Laboratoire 3D — Labo 118</h1>
 
-              <LabCanvas draggingAtomZ={draggingAtomZ} />
+              {hasChosenDifficulty ? (
+                <Suspense
+                  fallback={
+                    <div
+                      aria-hidden="true"
+                      className="flex h-full w-full items-center justify-center bg-transparent"
+                    />
+                  }
+                >
+                  <LabCanvas draggingAtomZ={draggingAtomZ} />
+                </Suspense>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="flex h-full w-full items-center justify-center bg-transparent"
+                />
+              )}
 
               {/* HUD Supérieur : Formule en direct, molécule reconnue & mode */}
               {isCompactLab ? (
@@ -250,7 +293,7 @@ export function App() {
                             {t('lab.status.disconnected', undefined, locale)}
                           </span>
                         ) : !isShortLandscape && width >= 375 ? (
-                          <span className="text-[11px] font-semibold text-zinc-500">
+                          <span className="text-[11px] font-semibold text-zinc-600">
                             {t('lab.status.freeAssembly', undefined, locale)}
                           </span>
                         ) : null}
@@ -355,7 +398,7 @@ export function App() {
                             {t('lab.status.disconnected', undefined, locale)}
                           </span>
                         ) : (
-                          <span className="text-xs font-semibold text-zinc-500">
+                          <span className="text-xs font-semibold text-zinc-600">
                             {t('lab.status.freeAssembly', undefined, locale)}
                           </span>
                         )}
@@ -423,21 +466,47 @@ export function App() {
             </section>
           </div>
         ) : activeView === 'periodic' ? (
-          <PeriodicTableView />
+          <Suspense fallback={<div className="min-h-[50dvh]" aria-hidden="true" />}>
+            <PeriodicTableView />
+          </Suspense>
         ) : activeView === 'codex' ? (
-          <CodexView />
+          <Suspense fallback={<div className="min-h-[50dvh]" aria-hidden="true" />}>
+            <CodexView />
+          </Suspense>
         ) : (
-          <MissionsView />
+          <Suspense fallback={<div className="min-h-[50dvh]" aria-hidden="true" />}>
+            <MissionsView />
+          </Suspense>
         )}
       </main>
 
       {/* Modales natives <dialog> */}
-      <OnboardingModal />
-      <DiscoveryModal />
-      <HintPopover open={hintsOpen} onClose={() => setHintsOpen(false)} />
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      <DailyMoleculeModal open={dailyOpen} onClose={() => setDailyOpen(false)} />
-      <Quiz3DModal open={quizOpen} onClose={() => setQuizOpen(false)} />
+      <OnboardingModal onPrefetchLab={prefetchLabCanvas} />
+      {hasPendingDiscovery && (
+        <Suspense fallback={null}>
+          <DiscoveryModal />
+        </Suspense>
+      )}
+      {hintsOpen && (
+        <Suspense fallback={null}>
+          <HintPopover open={hintsOpen} onClose={() => setHintsOpen(false)} />
+        </Suspense>
+      )}
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        </Suspense>
+      )}
+      {dailyOpen && (
+        <Suspense fallback={null}>
+          <DailyMoleculeModal open={dailyOpen} onClose={() => setDailyOpen(false)} />
+        </Suspense>
+      )}
+      {quizOpen && (
+        <Suspense fallback={null}>
+          <Quiz3DModal open={quizOpen} onClose={() => setQuizOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Pile de notifications discrètes (aria-live polite) */}
       <div

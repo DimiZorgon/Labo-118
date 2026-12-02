@@ -199,16 +199,14 @@ export function MissionsView() {
                   </p>
                   <div className="h-2.5 w-full overflow-hidden rounded-full border border-zinc-900 bg-white">
                     <div
-                      className="h-full bg-emerald-500 transition-all"
+                      className="h-full w-full origin-left bg-emerald-500 motion-safe:transition-transform motion-safe:duration-200"
                       style={{
-                        width: `${
-                          (Math.min(
+                        transform: `scaleX(${
+                          Math.min(
                             activeGate.secondaryProgress ?? 0,
                             activeGate.secondaryTarget
-                          ) /
-                            activeGate.secondaryTarget) *
-                          100
-                        }%`,
+                          ) / activeGate.secondaryTarget
+                        })`,
                       }}
                     />
                   </div>
@@ -217,9 +215,9 @@ export function MissionsView() {
 
               <div className="mt-3.5 h-3.5 w-full overflow-hidden rounded-full border-2 border-zinc-900 bg-white sm:mt-4">
                 <div
-                  className="h-full bg-violet-500 transition-all"
+                  className="h-full w-full origin-left bg-violet-500 motion-safe:transition-transform motion-safe:duration-200"
                   style={{
-                    width: `${Math.min(100, (activeGate.progress / Math.max(1, activeGate.target)) * 100)}%`,
+                    transform: `scaleX(${Math.min(1, activeGate.progress / Math.max(1, activeGate.target))})`,
                   }}
                 />
               </div>
@@ -292,10 +290,10 @@ export function MissionsView() {
                     <div className="w-full min-w-0 min-[420px]:flex-1">
                       <div className="h-2.5 w-full overflow-hidden rounded-full border-2 border-zinc-900 bg-zinc-100">
                         <div
-                          className={`h-full transition-all ${
-                            item.isClaimable ? 'bg-emerald-500' : 'bg-blue-500'
+                          className={`h-full w-full origin-left motion-safe:transition-transform motion-safe:duration-200 ${
+                            item.isClaimable ? 'bg-emerald-500' : 'bg-blue-600'
                           }`}
-                          style={{ width: `${pct}%` }}
+                          style={{ transform: `scaleX(${pct / 100})` }}
                         />
                       </div>
                       <span className="mt-1 block font-mono text-[11px] font-bold text-zinc-600">
@@ -447,10 +445,10 @@ export function MissionsView() {
                   <div className="mt-3">
                     <div className="h-2 w-full overflow-hidden rounded-full border border-zinc-900 bg-zinc-100">
                       <div
-                        className={`h-full transition-all ${
+                        className={`h-full w-full origin-left motion-safe:transition-transform motion-safe:duration-200 ${
                           earned ? 'bg-emerald-500' : 'bg-amber-400'
                         }`}
-                        style={{ width: `${pct}%` }}
+                        style={{ transform: `scaleX(${pct / 100})` }}
                       />
                     </div>
                     <span className="mt-1 block font-mono text-[10px] font-bold text-zinc-600">
