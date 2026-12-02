@@ -430,23 +430,25 @@ export function LabToolbar({ onOpenHints }: LabToolbarProps) {
               )}
             </div>
 
-            <button
-              type="button"
-              aria-disabled={!hasNodes && charge === 0}
-              aria-label={t('lab.tools.trash', undefined, locale)}
-              title={t('lab.tools.trash', undefined, locale)}
-              onClick={() => {
-                if (!hasNodes && charge === 0) return;
-                clearWorkbench();
-                setLiveStatus('Plateau 3D vidé.');
-                setMoreOpen(false);
-              }}
-              className={`neo-btn shrink-0 bg-rose-100 text-xs ${
-                isNarrowPhone ? 'px-1.5 py-1' : 'px-2 py-1'
-              }`}
-            >
-              <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </button>
+            {!isMobileSwap && (
+              <button
+                type="button"
+                aria-disabled={!hasNodes && charge === 0}
+                aria-label={t('lab.tools.trash', undefined, locale)}
+                title={t('lab.tools.trash', undefined, locale)}
+                onClick={() => {
+                  if (!hasNodes && charge === 0) return;
+                  clearWorkbench();
+                  setLiveStatus('Plateau 3D vidé.');
+                  setMoreOpen(false);
+                }}
+                className={`neo-btn shrink-0 bg-rose-100 text-xs ${
+                  isNarrowPhone ? 'px-1.5 py-1' : 'px-2 py-1'
+                }`}
+              >
+                <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            )}
 
             <button
               type="button"
