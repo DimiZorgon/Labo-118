@@ -28,7 +28,7 @@ export function MoleculeMiniPreview({
 }: MoleculeMiniPreviewProps) {
   const locale = useGameStore((s) => s.locale);
   const { isShortLandscape } = useViewport();
-  const resolvedHeightClass = isShortLandscape ? 'h-28' : (heightClass ?? 'h-36 sm:h-52');
+  const resolvedHeightClass = isShortLandscape ? 'h-28' : (heightClass ?? 'h-44 sm:h-52');
   const resolvedAriaLabel =
     ariaLabel ??
     accessibleLabel ??
@@ -59,7 +59,7 @@ export function MoleculeMiniPreview({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl border-2 border-zinc-900 notebook-paper ${resolvedHeightClass}`}
+      className={`relative w-full shrink-0 overflow-hidden rounded-xl border-2 border-zinc-900 notebook-paper ${resolvedHeightClass}`}
       aria-label={resolvedAriaLabel}
     >
       <WebGLErrorBoundary compact>

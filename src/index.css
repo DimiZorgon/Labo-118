@@ -201,8 +201,8 @@
   }
 
   dialog.neo-dialog[open] {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   dialog.neo-dialog:modal {

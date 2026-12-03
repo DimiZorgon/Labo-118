@@ -128,7 +128,7 @@ export function ModalDialog({
       {...dialogExtras}
     >
       <div
-        className={`flex items-start justify-between gap-2.5 border-b-2 border-zinc-900 bg-amber-100 ${
+        className={`flex shrink-0 items-start justify-between gap-2.5 border-b-2 border-zinc-900 bg-amber-100 ${
           isShortLandscape ? 'px-3.5 py-2 sm:px-5 sm:py-2.5' : 'px-3.5 py-2.5 sm:px-5 sm:py-3.5'
         }`}
       >
@@ -169,7 +169,7 @@ export function ModalDialog({
       </div>
       <div
         style={{ paddingBottom: 'calc(0.875rem + var(--safe-bottom))' }}
-        className={`min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain ${
+        className={`min-h-0 min-w-0 flex-auto overflow-x-hidden overflow-y-auto overscroll-contain ${
           isShortLandscape ? 'p-3 sm:p-4' : 'p-3.5 sm:p-5'
         }`}
       >
